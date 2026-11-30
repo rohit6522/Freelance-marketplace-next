@@ -183,7 +183,7 @@ export default function PortfolioSection({ projects }) {
                     {project.category && (
                       <span className="bg-surface-container px-2 py-0.5 border border-outline-variant">{project.category}</span>
                     )}
-                    {project.category && project.duration && <span>//</span>}
+                    {project.category && project.duration && <span>{"//"}</span>}
                     {project.duration && <span>{project.duration}</span>}
                   </div>
                 )}

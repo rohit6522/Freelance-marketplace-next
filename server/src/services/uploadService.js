@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import path from "path";
+import fsp from "fs/promises";
 import { getCloudinary, isCloudinaryConfigured } from "../config/cloudinary.js";
 import ApiError from "../utils/ApiError.js";
 
@@ -37,7 +38,28 @@ const destroy = (publicId) => {
 // kind: "images" | "files" | "avatar"
 export const uploadToCloudinary = async (userId, files, kind) => {
   if (!isCloudinaryConfigured()) {
-    throw new ApiError(503, "File uploads are not configured on this server");
+    // Local upload fallback when Cloudinary credentials are not configured
+    const uploadDir = path.join(process.cwd(), "uploads", String(userId), kind);
+    await fsp.mkdir(uploadDir, { recursive: true });
+
+    return Promise.all(
+      files.map(async (file) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        const id = crypto.randomBytes(8).toString("hex");
+        const fileName = `${id}${ext}`;
+        const filePath = path.join(uploadDir, fileName);
+
+        await fsp.writeFile(filePath, file.buffer);
+
+        return {
+          name: path.basename(file.originalname).slice(0, 120),
+          url: `/uploads/${userId}/${kind}/${fileName}`,
+          publicId: `local/${userId}/${kind}/${fileName}`,
+          size: file.size,
+          mimeType: MIME_BY_EXT[ext] || file.mimetype,
+        };
+      })
+    );
   }
 
   const settled = await Promise.allSettled(
@@ -76,6 +98,20 @@ export const uploadToCloudinary = async (userId, files, kind) => {
 };
 
 export const deleteAsset = async (userId, publicId) => {
+  if (publicId.startsWith("local/")) {
+    if (!publicId.startsWith(`local/${userId}/`) || publicId.includes("..")) {
+      throw new ApiError(403, "You can only delete your own uploads");
+    }
+    const rel = publicId.replace(/^local\//, "");
+    const filePath = path.join(process.cwd(), "uploads", rel);
+    try {
+      await fsp.unlink(filePath);
+      return "ok";
+    } catch {
+      return "not found";
+    }
+  }
+
   if (!publicId.startsWith(ownFolder(userId)) || publicId.includes("..")) {
     throw new ApiError(403, "You can only delete your own uploads");
   }

@@ -1,4 +1,5 @@
 import express from "express";
+import path from "path";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -36,6 +37,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(sanitizeInput);
 app.use(mediaGuard);
+app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 if (process.env.NODE_ENV !== "production") app.use(morgan("dev"));
 
 // Poori API ke liye general rate limit
