@@ -1,15 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
 import * as uploadService from "@/services/uploadService";
 import { formatBytes } from "@/lib/orders";
 
-export default function MessageComposer({ onSend }) {
+export default function MessageComposer({ onSend, onTyping }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState([]);
   const [sending, setSending] = useState(false);
+  const typingTimer = useRef(null);
+  const typingActive = useRef(false);
+
+  const stopTyping = useCallback(() => {
+    if (typingTimer.current) {
+      clearTimeout(typingTimer.current);
+      typingTimer.current = null;
+    }
+    if (typingActive.current) {
+      typingActive.current = false;
+      onTyping?.(false);
+    }
+  }, [onTyping]);
+
+  useEffect(() => stopTyping, [stopTyping]);
+
+  const handleChange = (e) => {
+    const val = e.target.value;
+    setText(val);
+    if (!onTyping) return;
+    if (val.trim()) {
+      if (!typingActive.current) {
+        typingActive.current = true;
+        onTyping(true);
+      }
+      clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(stopTyping, 2200);
+    } else {
+      stopTyping();
+    }
+  };
 
   const pick = (e) => {
     const picked = Array.from(e.target.files ?? []);
@@ -28,6 +59,7 @@ export default function MessageComposer({ onSend }) {
     if ((!body && files.length === 0) || sending) return;
 
     setSending(true);
+    stopTyping();
     try {
       const attachments = files.length > 0 ? (await uploadService.uploadFiles(files)).data.files : [];
       await onSend({ text: body, attachments });
@@ -67,7 +99,7 @@ export default function MessageComposer({ onSend }) {
         <input
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={handleChange}
           maxLength={2000}
           aria-label="Message"
           placeholder="Write a message..."

@@ -20,7 +20,8 @@ export default function Navbar({ categories = [] }) {
   const pathname = usePathname();
   const { status, user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const unread = useUnreadMessages(status === "authenticated");
+  const isMember = status === "authenticated" && user?.role !== "admin";
+  const unread = useUnreadMessages(isMember);
 
   const links = getNavLinks(user);
   const closeMenu = () => setMenuOpen(false);
@@ -56,15 +57,17 @@ export default function Navbar({ categories = [] }) {
 
           {status === "authenticated" && (
             <>
-              <Link
-                href="/messages"
-                title={unread > 0 ? `${unread} unread message${unread > 1 ? "s" : ""}` : "Messages"}
-                aria-label={unread > 0 ? `${unread} unread messages` : "Messages"}
-                className="relative p-1 text-on-surface-variant hover:text-on-surface transition-colors"
-              >
-                <Icon name="notifications" className="text-body-lg" />
-                {unread > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />}
-              </Link>
+              {isMember && (
+                <Link
+                  href="/messages"
+                  title={unread > 0 ? `${unread} unread message${unread > 1 ? "s" : ""}` : "Messages"}
+                  aria-label={unread > 0 ? `${unread} unread messages` : "Messages"}
+                  className="relative p-1 text-on-surface-variant hover:text-on-surface transition-colors"
+                >
+                  <Icon name="notifications" className="text-body-lg" />
+                  {unread > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />}
+                </Link>
+              )}
               <UserMenu />
             </>
           )}

@@ -37,10 +37,13 @@ GigCraft is a modern, full-stack freelance service marketplace built with Next.j
   - `cancelled` (Mutual or timed cancellation with automated refund)
 - Individual milestone completion and release controls.
 
-### 💬 Threaded Messaging System
-- Dedicated inbox workspace with threaded conversations between clients and freelancers.
-- Unread messages counter and notification badges.
-- File attachment support for project briefs and references.
+### 💬 Real-Time WebSocket Messaging & Notifications
+- Powered by **Socket.io** with HTTP-only JWT / socket-token handshake authentication and automatic polling fallback.
+- Live message delivery, unread notification badge updates, typing indicators, and instant order status synchronization across tabs.
+
+### 🛡️ Admin & Moderation Panel
+- Dedicated admin dashboard (`/dashboard`) for monitoring platform metrics, reported reviews, and user status.
+- Hide/restore flagged reviews (with automatic gig & freelancer rating recalculation), dismiss false reports, and suspend or reactivate accounts.
 
 ### 💼 Freelancer Public Profile & Portfolio
 - Public profile pages with skill badges, languages, accreditations, and career work history.
@@ -63,6 +66,7 @@ All demo accounts share the password: `Password123`
 
 | Role | Name | Email | Company / Specialization |
 | :--- | :--- | :--- | :--- |
+| **Admin** | Platform Moderator | `admin@gigcraft.test` | Moderation & User Management |
 | **Client** | Alex Morgan | `client@gigcraft.test` | Apex Cloud Labs |
 | **Client** | Marcus Vance | `vance@gigcraft.test` | HyperLayer Corp |
 | **Freelancer** | Elena Rostova | `elena@gigcraft.test` | Senior Product & UI/UX Systems Designer |

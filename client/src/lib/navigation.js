@@ -12,6 +12,12 @@ export const NAV_LINKS = {
     { label: "Messages", href: "/messages" },
     { label: "Dashboard", href: "/dashboard" },
   ],
+  admin: [
+    { label: "Explore Gigs", href: "/gigs" },
+    { label: "Moderation", href: "/dashboard/admin/reviews" },
+    { label: "Users", href: "/dashboard/admin/users" },
+    { label: "Dashboard", href: "/dashboard" },
+  ],
 };
 
 export const getNavLinks = (user) => (user ? NAV_LINKS[user.role] ?? NAV_LINKS.guest : NAV_LINKS.guest);

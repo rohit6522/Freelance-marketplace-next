@@ -32,7 +32,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: Object.values(ROLES),
-        message: "Role must be either client or freelancer",
+        message: "Role must be client, freelancer, or admin",
       },
       required: [true, "Role is required"],
     },

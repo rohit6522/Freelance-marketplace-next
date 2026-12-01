@@ -1,36 +1,44 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useSocket } from "@/hooks/useSocket";
 import * as messageService from "@/services/messageService";
 
 export function useUnreadMessages(enabled) {
   const pathname = usePathname();
+  const { socket, connected } = useSocket();
   const [count, setCount] = useState(0);
+
+  const load = useCallback(async () => {
+    if (!enabled) return;
+    try {
+      const res = await messageService.getUnreadCount();
+      setCount(res.data.unread);
+    } catch {
+      // navbar badge ke liye error dikhana zaroori nahi
+    }
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const res = await messageService.getUnreadCount();
-        if (!cancelled) setCount(res.data.unread);
-      } catch {
-        // navbar badge ke liye error dikhana zaroori nahi
-      }
-    };
-
     load();
     const id = setInterval(() => {
-      if (document.visibilityState === "visible") load();
+      if (!connected && document.visibilityState === "visible") load();
     }, 30000);
+    return () => clearInterval(id);
+  }, [enabled, pathname, connected, load]);
 
+  useEffect(() => {
+    if (!enabled || !socket) return;
+    const handleUpdate = () => load();
+    socket.on("conversation:updated", handleUpdate);
+    socket.on("message:new", handleUpdate);
     return () => {
-      cancelled = true;
-      clearInterval(id);
+      socket.off("conversation:updated", handleUpdate);
+      socket.off("message:new", handleUpdate);
     };
-  }, [enabled, pathname]);
+  }, [enabled, socket, load]);
 
   return enabled ? count : 0;
 }

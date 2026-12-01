@@ -21,6 +21,7 @@ import conversationRoutes from "./routes/conversationRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
 import statsRoutes from "./routes/statsRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 const app = express();
 app.set("trust proxy", 1); // Next.js proxy ke peeche real client IP ke liye (rate limiting)
@@ -68,6 +69,7 @@ app.use("/api/conversations", conversationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/stats", statsRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -19,6 +19,12 @@ export const DASHBOARD_NAV = {
     { label: "Profile", href: "/dashboard/profile", icon: "badge" },
     { label: "Account Settings", href: "/dashboard/settings", icon: "settings" },
   ],
+  admin: [
+    { label: "Overview", href: "/dashboard", icon: "space_dashboard", exact: true },
+    { label: "Reported Reviews", href: "/dashboard/admin/reviews", icon: "flag" },
+    { label: "User Management", href: "/dashboard/admin/users", icon: "group" },
+    { label: "Account Settings", href: "/dashboard/settings", icon: "settings" },
+  ],
 };
 
 export const getDashboardNav = (role) => DASHBOARD_NAV[role] ?? DASHBOARD_NAV.client;

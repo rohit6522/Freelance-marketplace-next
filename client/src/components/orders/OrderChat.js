@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
+import { useAuth } from "@/hooks/useAuth";
+import { useSocket } from "@/hooks/useSocket";
 import * as conversationService from "@/services/conversationService";
 import * as uploadService from "@/services/uploadService";
 import { formatBytes, formatDateTime } from "@/lib/orders";
@@ -69,6 +71,8 @@ function Bubble({ message, sellerId }) {
 }
 
 export default function OrderChat({ order, refreshKey, actions }) {
+  const { user } = useAuth();
+  const { socket, connected } = useSocket();
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [phase, setPhase] = useState("loading");
@@ -76,7 +80,10 @@ export default function OrderChat({ order, refreshKey, actions }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState([]);
   const [sending, setSending] = useState(false);
+  const [typingName, setTypingName] = useState("");
   const listRef = useRef(null);
+  const typingTimer = useRef(null);
+  const typingActive = useRef(false);
 
   // Is order ki chat (nahi hai to ban jati hai)
   useEffect(() => {
@@ -113,14 +120,76 @@ export default function OrderChat({ order, refreshKey, actions }) {
     load();
   }, [load, refreshKey]);
 
-  // Har 10 second me naye messages (tab dikh raha ho tabhi)
+  // Fallback polling when socket is not connected
   useEffect(() => {
     if (!conversationId) return;
     const id = setInterval(() => {
-      if (document.visibilityState === "visible") load();
+      if (!connected && document.visibilityState === "visible") load();
     }, 10000);
     return () => clearInterval(id);
-  }, [conversationId, load]);
+  }, [conversationId, load, connected]);
+
+  useEffect(() => {
+    if (!socket || !conversationId) return;
+
+    socket.emit("conversation:join", conversationId);
+
+    const onNewMessage = (payload) => {
+      if (payload?.conversationId !== conversationId || !payload.message) return;
+      setMessages((prev) => {
+        if (prev.some((m) => m._id === payload.message._id)) return prev;
+        return [...prev, payload.message];
+      });
+      if (payload.message.sender?._id !== user?._id) {
+        setTypingName("");
+        conversationService.markRead(conversationId).catch(() => {});
+      }
+    };
+
+    const onTyping = (payload) => {
+      if (payload?.conversationId !== conversationId || payload.userId === user?._id) return;
+      setTypingName(payload.isTyping ? payload.name || "User" : "");
+    };
+
+    socket.on("message:new", onNewMessage);
+    socket.on("typing:update", onTyping);
+
+    return () => {
+      socket.emit("typing:stop", { conversationId });
+      socket.emit("conversation:leave", conversationId);
+      socket.off("message:new", onNewMessage);
+      socket.off("typing:update", onTyping);
+    };
+  }, [socket, conversationId, user?._id]);
+
+  const stopTyping = useCallback(() => {
+    if (typingTimer.current) {
+      clearTimeout(typingTimer.current);
+      typingTimer.current = null;
+    }
+    if (typingActive.current && socket && conversationId) {
+      typingActive.current = false;
+      socket.emit("typing:stop", { conversationId });
+    }
+  }, [socket, conversationId]);
+
+  useEffect(() => stopTyping, [stopTyping]);
+
+  const handleTextChange = (e) => {
+    const val = e.target.value;
+    setText(val);
+    if (!socket || !conversationId) return;
+    if (val.trim()) {
+      if (!typingActive.current) {
+        typingActive.current = true;
+        socket.emit("typing:start", { conversationId });
+      }
+      clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(stopTyping, 2200);
+    } else {
+      stopTyping();
+    }
+  };
 
   useEffect(() => {
     const el = listRef.current;
@@ -144,6 +213,7 @@ export default function OrderChat({ order, refreshKey, actions }) {
     if ((!body && files.length === 0) || sending || !conversationId) return;
 
     setSending(true);
+    stopTyping();
     try {
       let attachments = [];
       if (files.length > 0) attachments = (await uploadService.uploadFiles(files)).data.files;
@@ -166,7 +236,9 @@ export default function OrderChat({ order, refreshKey, actions }) {
         </h3>
         <div className="flex items-center gap-space-xs">
           <span className="w-2 h-2 bg-primary" />
-          <span className="font-code-sm text-code-sm text-primary font-bold">AUTO-REFRESH 10S</span>
+          <span className="font-code-sm text-code-sm text-primary font-bold">
+            {connected ? "LIVE // REALTIME" : "AUTO-REFRESH 10S"}
+          </span>
         </div>
       </div>
 
@@ -211,11 +283,17 @@ export default function OrderChat({ order, refreshKey, actions }) {
           </div>
         )}
 
+        {typingName && (
+          <p className="font-code-sm text-code-sm text-primary" aria-live="polite">
+            {typingName} is typing...
+          </p>
+        )}
+
         <form onSubmit={send} className="flex items-center bg-surface-container-low p-space-xs">
           <input
             type="text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={handleTextChange}
             maxLength={2000}
             aria-label="Message"
             placeholder="Post a contract update or milestone question..."

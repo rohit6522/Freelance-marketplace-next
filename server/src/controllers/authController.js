@@ -1,12 +1,14 @@
 import crypto from "crypto";
 import User from "../models/User.js";
 import FreelancerProfile from "../models/FreelancerProfile.js";
+import Order from "../models/Order.js";
+import Gig from "../models/Gig.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import { ROLES } from "../utils/constants.js";
+import { GIG_STATUS, ORDER_STATUS, ROLES } from "../utils/constants.js";
 import { FOCUS_AREAS } from "../utils/focusAreas.js";
 import { runInTransaction } from "../utils/transaction.js";
-import { sendTokenCookie, clearTokenCookie } from "../utils/token.js";
+import { sendTokenCookie, clearTokenCookie, signSocketToken } from "../utils/token.js";
 import { sendPasswordResetEmail } from "../services/emailService.js";
 
 // POST /api/auth/register
@@ -158,4 +160,57 @@ export const resetPassword = asyncHandler(async (req, res) => {
 
   sendTokenCookie(res, user._id, true);
   res.json({ success: true, message: "Password reset successfully", data: { user } });
+});
+
+// GET /api/auth/socket-token
+export const getSocketToken = (req, res) => {
+  res.json({ success: true, data: { token: signSocketToken(req.user._id) } });
+};
+
+const ACTIVE_ORDER_STATUSES = [
+  ORDER_STATUS.PENDING,
+  ORDER_STATUS.IN_PROGRESS,
+  ORDER_STATUS.DELIVERED,
+  ORDER_STATUS.REVISION_REQUESTED,
+];
+
+// POST /api/auth/deactivate
+export const deactivateMe = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select("+password");
+  if (!user || !(await user.comparePassword(req.body.password))) {
+    throw new ApiError(401, "Password is incorrect");
+  }
+
+  if (user.role === ROLES.ADMIN) {
+    const otherAdmins = await User.countDocuments({
+      role: ROLES.ADMIN,
+      isActive: true,
+      _id: { $ne: user._id },
+    });
+    if (otherAdmins === 0) {
+      throw new ApiError(409, "Cannot deactivate the only active admin account");
+    }
+  }
+
+  const hasActiveOrders = await Order.exists({
+    $or: [{ client: user._id }, { freelancer: user._id }],
+    status: { $in: ACTIVE_ORDER_STATUSES },
+  });
+  if (hasActiveOrders) {
+    throw new ApiError(409, "Please complete or cancel your active orders before deactivating your account");
+  }
+
+  await runInTransaction(async (session) => {
+    await User.updateOne({ _id: user._id }, { $set: { isActive: false } }, { session });
+    if (user.role === ROLES.FREELANCER) {
+      await Gig.updateMany(
+        { freelancer: user._id, status: GIG_STATUS.PUBLISHED },
+        { $set: { status: GIG_STATUS.PAUSED } },
+        { session }
+      );
+    }
+  });
+
+  clearTokenCookie(res);
+  res.json({ success: true, message: "Your account has been deactivated" });
 });

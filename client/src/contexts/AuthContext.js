@@ -62,9 +62,15 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const deactivate = useCallback(async (input) => {
+    const res = await authService.deactivate(input);
+    setSession(GUEST);
+    return res;
+  }, []);
+
   const value = useMemo(
-    () => ({ ...session, refresh, login, register, logout }),
-    [session, refresh, login, register, logout]
+    () => ({ ...session, refresh, login, register, logout, deactivate }),
+    [session, refresh, login, register, logout, deactivate]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

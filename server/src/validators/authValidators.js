@@ -25,7 +25,7 @@ export const registerRules = [
   emailRule(),
   passwordRule(),
   body("role")
-    .isIn(Object.values(ROLES)).withMessage("Role must be client or freelancer"),
+    .isIn([ROLES.CLIENT, ROLES.FREELANCER]).withMessage("Role must be client or freelancer"),
   body("companyName").optional().isString().trim().isLength({ max: 100 }),
   body("country").optional().isString().trim().isLength({ max: 60 }),
   body("primaryFocus")
@@ -68,4 +68,8 @@ export const updateMeRules = [
   body("name").optional().isString().trim().isLength({ min: 2, max: 60 }).withMessage("Name must be 2 to 60 characters"),
   body("country").optional().isString().trim().isLength({ max: 60 }),
   body("companyName").optional().isString().trim().isLength({ max: 100 }),
+];
+
+export const deactivateRules = [
+  body("password").isString().notEmpty().withMessage("Password is required to deactivate your account"),
 ];

@@ -3,6 +3,10 @@ export const EMAIL_DOMAIN = "@gigcraft.test";
 
 /* ----------------------------- PEOPLE ----------------------------- */
 
+export const admins = [
+  { key: "admin", name: "Platform Moderator", email: "admin@gigcraft.test", country: "United States", img: 3 },
+];
+
 export const clients = [
   { key: "apex", name: "Alex Morgan", email: "client@gigcraft.test", companyName: "Apex Cloud Labs", country: "United States", img: 5 },
   { key: "vance", name: "Marcus Vance", email: "vance@gigcraft.test", companyName: "HyperLayer Corp", country: "United States", img: 11 },

@@ -9,6 +9,15 @@ export const signToken = (userId) => {
   });
 };
 
+export const signSocketToken = (userId) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not set in .env");
+  }
+  return jwt.sign({ id: userId, purpose: "socket" }, process.env.JWT_SECRET, {
+    expiresIn: "5m",
+  });
+};
+
 const baseCookieOptions = () => ({
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",

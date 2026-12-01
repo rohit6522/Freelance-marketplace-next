@@ -1,4 +1,4 @@
-export const ROLES = { CLIENT: "client", FREELANCER: "freelancer" };
+export const ROLES = { CLIENT: "client", FREELANCER: "freelancer", ADMIN: "admin" };
 
 // Keys backend ki focusAreas.js se match karti hain
 export const FOCUS_OPTIONS = [

@@ -5,3 +5,4 @@ export const list = (params) => api.get(`/conversations${buildQuery(params)}`);
 export const start = (body) => api.post("/conversations", body);
 export const getMessages = (id, params) => api.get(`/conversations/${id}/messages${buildQuery(params)}`);
 export const sendMessage = (id, body) => api.post(`/conversations/${id}/messages`, body);
+export const markRead = (id) => api.patch(`/conversations/${id}/read`);

@@ -6,6 +6,7 @@ import User from "../models/User.js";
 import ApiError from "../utils/ApiError.js";
 import { GIG_STATUS, ROLES } from "../utils/constants.js";
 import { getPagination, buildMeta } from "../utils/pagination.js";
+import { emitConversationRead, emitNewMessage } from "../socket/index.js";
 
 const POPULATE = [
   { path: "participants", select: "name avatar role companyName" },
@@ -66,12 +67,13 @@ export const addOrderSystemMessage = async (order, text, session) => {
     session
   );
 
-  await Message.create([{ conversation: conv._id, type: "system", text }], { session });
+  const [message] = await Message.create([{ conversation: conv._id, type: "system", text }], { session });
   await Conversation.updateOne(
     { _id: conv._id },
     { $set: { lastMessage: { text, sentAt: new Date() } } },
     { session }
   );
+  return { conv, message };
 };
 
 export const startConversation = async (user, { orderId, gigId, freelancerId }) => {
@@ -191,12 +193,14 @@ export const sendMessage = async (user, conversationId, { text, attachments = []
   );
 
   await message.populate("sender", "name avatar");
+  emitNewMessage({ conversationId: conv._id, participants: conv.participants, message });
   return message;
 };
 
 export const markConversationRead = async (user, conversationId) => {
   const conv = await loadConversationFor(conversationId, user);
   await markRead(conv._id, user._id);
+  emitConversationRead({ userId: user._id, conversationId: conv._id });
 };
 
 // Navbar ke Messages badge ke liye

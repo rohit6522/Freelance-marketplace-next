@@ -8,6 +8,15 @@ import Icon from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
 
 function getMenuItems(user) {
+  if (user.role === "admin") {
+    return [
+      { label: "Dashboard", href: "/dashboard", icon: "space_dashboard" },
+      { label: "Reported Reviews", href: "/dashboard/admin/reviews", icon: "flag" },
+      { label: "User Management", href: "/dashboard/admin/users", icon: "group" },
+      { label: "Account Settings", href: "/dashboard/settings", icon: "settings" },
+    ];
+  }
+
   const items = [
     { label: "Dashboard", href: "/dashboard", icon: "space_dashboard" },
     { label: "My Orders", href: "/orders", icon: "receipt_long" },

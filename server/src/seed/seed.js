@@ -6,7 +6,7 @@ import {
 } from "../models/index.js";
 import { categories } from "./categories.data.js";
 import {
-  PASSWORD, EMAIL_DOMAIN, clients, freelancers, elenaAccreditations, elenaWorkHistory,
+  PASSWORD, EMAIL_DOMAIN, admins, clients, freelancers, elenaAccreditations, elenaWorkHistory,
   portfolio, gigData, gigFaqs, reviewComments, reviewCommentFour,
   completedOrders, activeOrders, savedGigsForApex,
 } from "./seed.data.js";
@@ -96,6 +96,12 @@ try {
 
   // 2. Users and freelancer profiles
   const people = {};
+  for (const p of admins) {
+    people[p.key] = await User.create({
+      name: p.name, email: p.email, password: PASSWORD, role: "admin",
+      country: p.country, avatar: { url: `https://i.pravatar.cc/200?img=${p.img}` },
+    });
+  }
   for (const p of clients) {
     people[p.key] = await User.create({
       name: p.name, email: p.email, password: PASSWORD, role: "client",
@@ -116,7 +122,7 @@ try {
       ...(p.key === "elena" ? { accreditations: elenaAccreditations, workHistory: elenaWorkHistory } : {}),
     });
   }
-  console.log(`Users: ${clients.length} clients, ${freelancers.length} freelancers`);
+  console.log(`Users: ${admins.length} admin, ${clients.length} clients, ${freelancers.length} freelancers`);
 
   // 3. Portfolio
   for (const [i, p] of portfolio.entries()) {
@@ -233,9 +239,20 @@ try {
   for (const p of freelancers) await recomputeSellerStats(people[p.key]._id);
   for (const { doc } of Object.values(gigs)) await recomputeGigRating(doc._id);
 
+  // Sample reported review for admin moderation queue
+  const sampleReview = await Review.findOne({ rating: 4 });
+  if (sampleReview && people.vance && !sampleReview.client.equals(people.vance._id)) {
+    sampleReview.reports.push({
+      reportedBy: people.vance._id,
+      reason: "Sample report for moderation queue verification.",
+    });
+    await sampleReview.save();
+  }
+
   const seconds = Math.round((Date.now() - started) / 1000);
   console.log(`\nSeed complete in ${seconds}s`);
   console.log(`\nPassword for every account: ${PASSWORD}`);
+  console.log("Admin:       " + admins.map((a) => a.email).join(", "));
   console.log("Clients:     " + clients.map((c) => c.email).join(", "));
   console.log("Freelancers: " + freelancers.map((f) => f.email).join(", "));
 } catch (err) {

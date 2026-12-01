@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import Avatar from "@/components/ui/Avatar";
 import Icon from "@/components/ui/Icon";
+import Modal from "@/components/ui/Modal";
 import { FieldError, FormAlert } from "@/components/auth/FormParts";
 import { StrengthLabel, StrengthMeter } from "@/components/auth/PasswordStrength";
 import { PageHeader } from "./DashboardParts";
@@ -339,6 +341,145 @@ function PasswordCard() {
   );
 }
 
+function DangerZoneCard() {
+  const { deactivate } = useAuth();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const resetModal = () => {
+    setOpen(false);
+    setPassword("");
+    setConfirmed(false);
+    setError("");
+  };
+
+  const handleDeactivate = async (e) => {
+    e.preventDefault();
+    if (!password) {
+      setError("Enter your current password to confirm.");
+      return;
+    }
+    if (!confirmed) {
+      setError("Confirm that you understand your account will be deactivated.");
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      await deactivate({ password });
+      toast.success("Your account has been deactivated");
+      router.replace("/login");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="bg-surface-container-lowest border border-error/40 shadow-sm">
+      <div className="p-space-md border-b border-outline-variant bg-error-container/30">
+        <span className="font-code-sm text-code-sm text-error uppercase font-bold block">ACCOUNT // DANGER ZONE</span>
+        <h2 className="font-headline-sm text-headline-sm uppercase tracking-wider text-on-surface">
+          Deactivate Account
+        </h2>
+      </div>
+      <div className="p-space-md flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+        <div className="space-y-1 max-w-xl">
+          <p className="font-body-sm text-body-sm text-on-surface">
+            Deactivating your account signs you out immediately, pauses any published gigs, and disables login.
+          </p>
+          <p className="font-code-sm text-code-sm text-on-surface-variant">
+            Past orders and invoices are preserved. Active orders must be completed or cancelled first.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="shrink-0 px-space-md py-2.5 border border-error text-error font-label-sm text-label-sm uppercase font-bold hover:bg-error hover:text-on-error transition-colors"
+        >
+          Deactivate Account
+        </button>
+      </div>
+
+      <Modal open={open} onClose={resetModal} labelledBy="deactivate-modal-title" className="max-w-md p-space-lg">
+        <div className="flex items-start justify-between gap-space-sm mb-space-md">
+          <div>
+            <span className="font-code-sm text-code-sm text-error uppercase font-bold block">CONFIRMATION REQUIRED</span>
+            <h3 id="deactivate-modal-title" className="font-headline-sm text-headline-sm uppercase text-on-surface">
+              Deactivate Your Account
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={resetModal}
+            aria-label="Close modal"
+            className="p-1 text-on-surface-variant hover:text-on-surface"
+          >
+            <Icon name="close" className="text-body-lg" />
+          </button>
+        </div>
+
+        <form onSubmit={handleDeactivate} className="space-y-space-md">
+          <p className="font-body-sm text-body-sm text-on-surface-variant">
+            Enter your password to deactivate your GigCraft account. You will need an administrator to reactivate it.
+          </p>
+
+          <div>
+            <label htmlFor="deactivate-password" className="block font-label-md text-label-md text-on-surface mb-1">
+              Current password
+            </label>
+            <input
+              id="deactivate-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={inputClass(Boolean(error))}
+            />
+          </div>
+
+          <label className="flex items-start gap-space-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+              className="mt-1 accent-error"
+            />
+            <span className="font-body-sm text-body-sm text-on-surface">
+              I understand that I will be signed out and my published gigs will be paused.
+            </span>
+          </label>
+
+          {error && <FormAlert variant="error"><p>{error}</p></FormAlert>}
+
+          <div className="flex items-center justify-end gap-space-sm pt-space-xs">
+            <button
+              type="button"
+              onClick={resetModal}
+              disabled={busy}
+              className="px-space-md py-2 border border-outline font-label-sm text-label-sm uppercase hover:bg-surface-container-low"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="bg-error text-on-error font-label-sm text-label-sm uppercase font-bold px-space-md py-2 hover:opacity-90 disabled:opacity-60"
+            >
+              {busy ? "Deactivating..." : "Confirm Deactivation"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </section>
+  );
+}
+
 export default function SettingsForms() {
   const { user } = useAuth();
 
@@ -352,6 +493,7 @@ export default function SettingsForms() {
       <PhotoCard />
       <ProfileCard />
       <PasswordCard />
+      <DangerZoneCard />
     </>
   );
 }

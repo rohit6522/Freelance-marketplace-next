@@ -1,4 +1,4 @@
-export const ROLES = { CLIENT: "client", FREELANCER: "freelancer" };
+export const ROLES = { CLIENT: "client", FREELANCER: "freelancer", ADMIN: "admin" };
 
 export const GIG_STATUS = {
   DRAFT: "draft",

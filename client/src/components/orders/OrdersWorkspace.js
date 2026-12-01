@@ -9,6 +9,7 @@ import OrderMetrics from "./OrderMetrics";
 import OrderList from "./OrderList";
 import OrderDetail from "./OrderDetail";
 import { useAuth } from "@/hooks/useAuth";
+import { useSocket } from "@/hooks/useSocket";
 import * as orderService from "@/services/orderService";
 import * as paymentService from "@/services/paymentService";
 import { downloadCsv, ordersToCsv } from "@/lib/orders";
@@ -17,6 +18,7 @@ const PAGE_SIZE = 8;
 
 export default function OrdersWorkspace({ initialId }) {
   const { user } = useAuth();
+  const { socket, connected } = useSocket();
   const role = user.role;
 
   const [filters, setFilters] = useState({ status: "", q: "", sort: "newest", page: 1 });
@@ -75,13 +77,20 @@ export default function OrdersWorkspace({ initialId }) {
       .catch(() => {});
   }, [refreshKey]);
 
-  // Doosri party ke changes dikhane ke liye har 30 second
+  // Doosri party ke changes dikhane ke liye fallback har 30 second
   useEffect(() => {
     const id = setInterval(() => {
-      if (document.visibilityState === "visible") setRefreshKey((k) => k + 1);
+      if (!connected && document.visibilityState === "visible") setRefreshKey((k) => k + 1);
     }, 30000);
     return () => clearInterval(id);
-  }, []);
+  }, [connected]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onOrderUpdate = () => setRefreshKey((k) => k + 1);
+    socket.on("order:updated", onOrderUpdate);
+    return () => socket.off("order:updated", onOrderUpdate);
+  }, [socket]);
 
   // Kuch select nahi hai to pehla order
   useEffect(() => {

@@ -17,6 +17,7 @@ import { getPagination, buildMeta } from "../utils/pagination.js";
 import * as paymentService from "./paymentService.js";
 import * as messageService from "./messageService.js";
 import { recomputeSellerStats } from "./sellerService.js";
+import { emitNewMessage, emitOrderUpdated } from "../socket/index.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const addDays = (date, days) => new Date(date.getTime() + days * DAY_MS);
@@ -76,8 +77,8 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
     status: "upcoming",
   }));
 
-  return runInTransaction(async (session) => {
-    const [order] = await Order.create(
+  const { order, sysMsg } = await runInTransaction(async (session) => {
+    const [created] = await Order.create(
       [
         {
           gig: gig._id,
@@ -103,20 +104,30 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
       { session }
     );
 
-      await paymentService.createSimulatedPayment(order, session);
-    await messageService.addOrderSystemMessage(
-      order,
-      `Order ${order.orderNumber} placed. Simulated payment of ${formatMoney(order.amount)} is held in demo escrow.`,
+    await paymentService.createSimulatedPayment(created, session);
+    const sys = await messageService.addOrderSystemMessage(
+      created,
+      `Order ${created.orderNumber} placed. Simulated payment of ${formatMoney(created.amount)} is held in demo escrow.`,
       session
     );
-    return order;
+    return { order: created, sysMsg: sys };
   });
+
+  emitOrderUpdated(order, "created");
+  if (sysMsg) {
+    emitNewMessage({
+      conversationId: sysMsg.conv._id,
+      participants: sysMsg.conv.participants,
+      message: sysMsg.message,
+    });
+  }
+  return order;
 };
 
 /* -------------------------- STATUS TRANSITIONS -------------------------- */
 
-export const changeStatus = ({ orderId, user, toStatus, payload = {}, allowedFrom }) =>
-  runInTransaction(async (session) => {
+export const changeStatus = async ({ orderId, user, toStatus, payload = {}, allowedFrom }) => {
+  const { order, sysMsg } = await runInTransaction(async (session) => {
     const { order, role } = await loadOrderFor(orderId, user, session);
     const from = order.status;
 
@@ -203,18 +214,29 @@ export const changeStatus = ({ orderId, user, toStatus, payload = {}, allowedFro
 
     await order.save({ session });
 
-    await messageService.addOrderSystemMessage(order, STATUS_MESSAGES[toStatus], session);
+    const sys = await messageService.addOrderSystemMessage(order, STATUS_MESSAGES[toStatus], session);
     if (toStatus === ORDER_STATUS.COMPLETED) {
       await recomputeSellerStats(order.freelancer, session);
     }
-    return order;
+    return { order, sysMsg: sys };
   });
+
+  emitOrderUpdated(order, toStatus);
+  if (sysMsg) {
+    emitNewMessage({
+      conversationId: sysMsg.conv._id,
+      participants: sysMsg.conv.participants,
+      message: sysMsg.message,
+    });
+  }
+  return order;
+};
 
 /* ------------------------------ MILESTONES ------------------------------ */
 
 // Freelancer: current milestone ko complete mark kare (progress update)
-export const completeMilestone = ({ orderId, milestoneId, user }) =>
-  runInTransaction(async (session) => {
+export const completeMilestone = async ({ orderId, milestoneId, user }) => {
+  const order = await runInTransaction(async (session) => {
     const { order, role } = await loadOrderFor(orderId, user, session);
 
     if (role !== ROLES.FREELANCER) {
@@ -241,9 +263,13 @@ export const completeMilestone = ({ orderId, milestoneId, user }) =>
     return order;
   });
 
+  emitOrderUpdated(order, "milestone_completed");
+  return order;
+};
+
 // Client: completed milestone ka paisa freelancer ko release (simulated)
-export const releaseMilestone = ({ orderId, milestoneId, user }) =>
-  runInTransaction(async (session) => {
+export const releaseMilestone = async ({ orderId, milestoneId, user }) => {
+  const { order, sysMsg } = await runInTransaction(async (session) => {
     const { order, role } = await loadOrderFor(orderId, user, session);
 
     if (role !== ROLES.CLIENT) {
@@ -263,19 +289,30 @@ export const releaseMilestone = ({ orderId, milestoneId, user }) =>
       throw new ApiError(409, "Funds for this milestone are already released");
     }
 
-       await paymentService.releaseFunds(order._id, milestone.amount, session);
+    await paymentService.releaseFunds(order._id, milestone.amount, session);
     milestone.releasedAt = new Date();
 
     await order.save({ session });
 
     const number = order.milestones.findIndex((m) => m._id.equals(milestoneId)) + 1;
-    await messageService.addOrderSystemMessage(
+    const sys = await messageService.addOrderSystemMessage(
       order,
       `Milestone ${number} funds (${formatMoney(milestone.amount)}) released from demo escrow (simulated).`,
       session
     );
-    return order;
+    return { order, sysMsg: sys };
   });
+
+  emitOrderUpdated(order, "milestone_released");
+  if (sysMsg) {
+    emitNewMessage({
+      conversationId: sysMsg.conv._id,
+      participants: sysMsg.conv.participants,
+      message: sysMsg.message,
+    });
+  }
+  return order;
+};
 
 /* ------------------------------ READ ------------------------------ */
 

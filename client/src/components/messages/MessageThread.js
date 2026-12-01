@@ -6,6 +6,7 @@ import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
 import { MessageBubble } from "@/components/chat/ChatParts";
 import MessageComposer from "@/components/chat/MessageComposer";
+import { useSocket } from "@/hooks/useSocket";
 import * as conversationService from "@/services/conversationService";
 
 // Id se unique, purane se naya
@@ -16,10 +17,12 @@ const merge = (prev, incoming) => {
 };
 
 export default function MessageThread({ conversationId, meId, onLoaded, onSent, onBack }) {
+  const { socket, connected } = useSocket();
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [phase, setPhase] = useState("loading");
   const [error, setError] = useState("");
+  const [typingName, setTypingName] = useState("");
   const [older, setOlder] = useState({ page: 2, has: false, loading: false });
   const listRef = useRef(null);
   const lastSeen = useRef(null);
@@ -48,10 +51,40 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
 
   useEffect(() => {
     const id = setInterval(() => {
-      if (document.visibilityState === "visible") load();
+      if (!connected && document.visibilityState === "visible") load();
     }, 8000);
     return () => clearInterval(id);
-  }, [load]);
+  }, [load, connected]);
+
+  useEffect(() => {
+    if (!socket || !conversationId) return;
+
+    socket.emit("conversation:join", conversationId);
+
+    const onNewMessage = (payload) => {
+      if (payload?.conversationId !== conversationId || !payload.message) return;
+      setMessages((prev) => merge(prev, [payload.message]));
+      if (payload.message.sender?._id !== meId) {
+        setTypingName("");
+        conversationService.markRead(conversationId).catch(() => {});
+      }
+    };
+
+    const onTyping = (payload) => {
+      if (payload?.conversationId !== conversationId || payload.userId === meId) return;
+      setTypingName(payload.isTyping ? payload.name || "User" : "");
+    };
+
+    socket.on("message:new", onNewMessage);
+    socket.on("typing:update", onTyping);
+
+    return () => {
+      socket.emit("typing:stop", { conversationId });
+      socket.emit("conversation:leave", conversationId);
+      socket.off("message:new", onNewMessage);
+      socket.off("typing:update", onTyping);
+    };
+  }, [socket, conversationId, meId]);
 
   // Naya message end me aaye tabhi neeche scroll (purane load karne par nahi)
   const lastId = messages[messages.length - 1]?._id;
@@ -80,6 +113,14 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
     await load();
     onSent?.();
   };
+
+  const emitTyping = useCallback(
+    (isTyping) => {
+      if (!socket || !conversationId) return;
+      socket.emit(isTyping ? "typing:start" : "typing:stop", { conversationId });
+    },
+    [socket, conversationId]
+  );
 
   const other = conversation?.other;
   const context = conversation?.order
@@ -122,7 +163,9 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
         </div>
         <div className="hidden sm:flex items-center gap-space-xs shrink-0">
           <span className="w-2 h-2 bg-primary" />
-          <span className="font-code-sm text-code-sm text-primary font-bold">AUTO-REFRESH 8S</span>
+          <span className="font-code-sm text-code-sm text-primary font-bold">
+            {connected ? "LIVE // REALTIME" : "AUTO-REFRESH 8S"}
+          </span>
         </div>
       </div>
 
@@ -157,8 +200,13 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
         ))}
       </div>
 
-      <div className="p-space-sm border-t border-outline-variant">
-        <MessageComposer onSend={send} />
+      <div className="p-space-sm border-t border-outline-variant space-y-1">
+        {typingName && (
+          <p className="font-code-sm text-code-sm text-primary px-space-xs" aria-live="polite">
+            {typingName} is typing...
+          </p>
+        )}
+        <MessageComposer onSend={send} onTyping={emitTyping} />
       </div>
     </div>
   );
