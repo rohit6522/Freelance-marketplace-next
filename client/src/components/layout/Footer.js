@@ -35,7 +35,7 @@ export default function Footer({ categories = [] }) {
             <FooterColumn
               key={column.title}
               title={column.title}
-              links={column.links.map((label) => ({ label, href: "#" }))}
+              links={column.links}
             />
           ))}
         </div>
