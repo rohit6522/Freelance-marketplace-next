@@ -78,7 +78,7 @@ export default function UserMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-space-sm w-60 bg-surface-container-lowest border border-outline-variant shadow-[2px_2px_0px_#0b1c30] z-50"
+          className="gc-dropdown absolute right-0 top-full mt-space-sm w-60 bg-surface-container-lowest border border-outline-variant shadow-[2px_2px_0px_#0b1c30] z-50"
         >
           <div className="px-space-md py-space-sm border-b border-outline-variant">
             <p className="font-label-md text-label-md text-on-surface truncate">{user.name}</p>

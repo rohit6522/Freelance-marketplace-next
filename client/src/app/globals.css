@@ -2,57 +2,137 @@
    override kar deti hai (icon sizes toot jate). Is flag se utilities hamesha jeette hain. */
 @import "tailwindcss" important;
 
-/* ============ GigCraft design tokens (Stitch config se generate hue) ============ */
-@theme {
-  /* ---- Colors ---- */
-  --color-primary-container: #047857;
-  --color-secondary-fixed: #dae2fd;
-  --color-on-tertiary-fixed: #00174b;
-  --color-outline: #6e7a73;
-  --color-surface-container-low: #eff4ff;
-  --color-surface-container-lowest: #ffffff;
-  --color-inverse-on-surface: #eaf1ff;
-  --color-primary-fixed: #97f5cc;
-  --color-on-background: #0b1c30;
-  --color-on-primary-container: #9ffdd3;
-  --color-inverse-surface: #213145;
-  --color-surface-dim: #cbdbf5;
-  --color-outline-variant: #bdc9c1;
-  --color-secondary: #565e74;
-  --color-tertiary-fixed: #dbe1ff;
-  --color-primary-fixed-dim: #7bd8b1;
-  --color-on-tertiary-fixed-variant: #003ea8;
-  --color-on-error: #ffffff;
-  --color-secondary-container: #dae2fd;
-  --color-tertiary: #0047bf;
-  --color-on-secondary: #ffffff;
-  --color-on-secondary-container: #5c647a;
-  --color-on-secondary-fixed: #131b2e;
-  --color-on-surface: #0b1c30;
-  --color-error: #ba1a1a;
-  --color-on-primary-fixed: #002115;
-  --color-primary: #005d42;
-  --color-background: #f8f9ff;
-  --color-tertiary-container: #1e5fe7;
-  --color-surface: #f8f9ff;
-  --color-on-primary: #ffffff;
-  --color-on-surface-variant: #3e4943;
-  --color-on-secondary-fixed-variant: #3f465c;
-  --color-on-primary-fixed-variant: #00513a;
-  --color-surface-tint: #006c4e;
-  --color-on-tertiary-container: #e6e9ff;
-  --color-tertiary-fixed-dim: #b4c5ff;
-  --color-secondary-fixed-dim: #bec6e0;
-  --color-surface-container-high: #dce9ff;
-  --color-surface-container: #e5eeff;
-  --color-error-container: #ffdad6;
-  --color-surface-variant: #d3e4fe;
-  --color-on-error-container: #93000a;
-  --color-inverse-primary: #7bd8b1;
-  --color-surface-bright: #f8f9ff;
-  --color-surface-container-highest: #d3e4fe;
-  --color-on-tertiary: #ffffff;
+/* ============ Adaptive Light / Dark Design Tokens ============ */
+:root {
+  color-scheme: light dark;
 
+  --gc-primary-container: #047857;
+  --gc-secondary-fixed: #dae2fd;
+  --gc-on-tertiary-fixed: #00174b;
+  --gc-outline: #6e7a73;
+  --gc-surface-container-low: #eff4ff;
+  --gc-surface-container-lowest: #ffffff;
+  --gc-inverse-on-surface: #eaf1ff;
+  --gc-primary-fixed: #97f5cc;
+  --gc-on-background: #0b1c30;
+  --gc-on-primary-container: #9ffdd3;
+  --gc-inverse-surface: #213145;
+  --gc-surface-dim: #cbdbf5;
+  --gc-outline-variant: #bdc9c1;
+  --gc-secondary: #565e74;
+  --gc-tertiary-fixed: #dbe1ff;
+  --gc-primary-fixed-dim: #7bd8b1;
+  --gc-on-tertiary-fixed-variant: #003ea8;
+  --gc-on-error: #ffffff;
+  --gc-secondary-container: #dae2fd;
+  --gc-tertiary: #0047bf;
+  --gc-on-secondary: #ffffff;
+  --gc-on-secondary-container: #5c647a;
+  --gc-on-secondary-fixed: #131b2e;
+  --gc-on-surface: #0b1c30;
+  --gc-error: #ba1a1a;
+  --gc-on-primary-fixed: #002115;
+  --gc-primary: #005d42;
+  --gc-background: #f8f9ff;
+  --gc-tertiary-container: #1e5fe7;
+  --gc-surface: #f8f9ff;
+  --gc-on-primary: #ffffff;
+  --gc-on-surface-variant: #3e4943;
+  --gc-on-secondary-fixed-variant: #3f465c;
+  --gc-on-primary-fixed-variant: #00513a;
+  --gc-surface-tint: #006c4e;
+  --gc-on-tertiary-container: #e6e9ff;
+  --gc-tertiary-fixed-dim: #b4c5ff;
+  --gc-secondary-fixed-dim: #bec6e0;
+  --gc-surface-container-high: #dce9ff;
+  --gc-surface-container: #e5eeff;
+  --gc-error-container: #ffdad6;
+  --gc-surface-variant: #d3e4fe;
+  --gc-on-error-container: #93000a;
+  --gc-inverse-primary: #7bd8b1;
+  --gc-surface-bright: #f8f9ff;
+  --gc-surface-container-highest: #d3e4fe;
+  --gc-on-tertiary: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --gc-background: #08121f;
+    --gc-surface: #08121f;
+    --gc-surface-bright: #102036;
+    --gc-surface-container-lowest: #0d1a2c;
+    --gc-surface-container-low: #122238;
+    --gc-surface-container: #172b45;
+    --gc-surface-container-high: #1d3554;
+    --gc-surface-container-highest: #244064;
+    --gc-surface-variant: #1b314d;
+    --gc-surface-dim: #060e18;
+    --gc-on-background: #eaf1ff;
+    --gc-on-surface: #eaf1ff;
+    --gc-on-surface-variant: #b2c2d4;
+    --gc-outline: #7c90a6;
+    --gc-outline-variant: #29415c;
+    --gc-primary: #34d399;
+    --gc-primary-container: #10b981;
+    --gc-on-primary: #022c22;
+    --gc-on-primary-container: #022c22;
+    --gc-primary-fixed: #064e3b;
+    --gc-on-primary-fixed: #a7f3d0;
+    --gc-secondary: #9aa9c4;
+    --gc-secondary-container: #1c2e47;
+    --gc-on-secondary-container: #cbd5e1;
+    --gc-tertiary: #60a5fa;
+    --gc-tertiary-container: #2563eb;
+    --gc-error: #f87171;
+    --gc-error-container: #4c1118;
+    --gc-on-error: #1f0407;
+    --gc-on-error-container: #fecaca;
+    --gc-inverse-surface: #eaf1ff;
+    --gc-inverse-on-surface: #0b1c30;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --gc-background: #08121f;
+  --gc-surface: #08121f;
+  --gc-surface-bright: #102036;
+  --gc-surface-container-lowest: #0d1a2c;
+  --gc-surface-container-low: #122238;
+  --gc-surface-container: #172b45;
+  --gc-surface-container-high: #1d3554;
+  --gc-surface-container-highest: #244064;
+  --gc-surface-variant: #1b314d;
+  --gc-surface-dim: #060e18;
+  --gc-on-background: #eaf1ff;
+  --gc-on-surface: #eaf1ff;
+  --gc-on-surface-variant: #b2c2d4;
+  --gc-outline: #7c90a6;
+  --gc-outline-variant: #29415c;
+  --gc-primary: #34d399;
+  --gc-primary-container: #10b981;
+  --gc-on-primary: #022c22;
+  --gc-on-primary-container: #022c22;
+  --gc-primary-fixed: #064e3b;
+  --gc-on-primary-fixed: #a7f3d0;
+  --gc-secondary: #9aa9c4;
+  --gc-secondary-container: #1c2e47;
+  --gc-on-secondary-container: #cbd5e1;
+  --gc-tertiary: #60a5fa;
+  --gc-tertiary-container: #2563eb;
+  --gc-error: #f87171;
+  --gc-error-container: #4c1118;
+  --gc-on-error: #1f0407;
+  --gc-on-error-container: #fecaca;
+  --gc-inverse-surface: #eaf1ff;
+  --gc-inverse-on-surface: #0b1c30;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@theme {
   /* ---- Spacing (margin, space-*, gutter*) ---- */
   --spacing-margin: 2rem;
   --spacing-space-xl: 2.5rem;
@@ -110,12 +190,60 @@
   --text-label-sm--letter-spacing: 0.05em;
   --text-label-sm--font-weight: 600;
 
-  /* Tailwind v3 ka shadow-sm (design ye use karta hai, v4 mein default alag hai) */
+  /* Tailwind v3 ka shadow-sm */
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 
-/* Font families: Space Grotesk = headlines, Geist = body/labels (layout.js se aate hain) */
+/* Color & font variable mappings resolved dynamically for Light/Dark modes */
 @theme inline {
+  --color-primary-container: var(--gc-primary-container);
+  --color-secondary-fixed: var(--gc-secondary-fixed);
+  --color-on-tertiary-fixed: var(--gc-on-tertiary-fixed);
+  --color-outline: var(--gc-outline);
+  --color-surface-container-low: var(--gc-surface-container-low);
+  --color-surface-container-lowest: var(--gc-surface-container-lowest);
+  --color-inverse-on-surface: var(--gc-inverse-on-surface);
+  --color-primary-fixed: var(--gc-primary-fixed);
+  --color-on-background: var(--gc-on-background);
+  --color-on-primary-container: var(--gc-on-primary-container);
+  --color-inverse-surface: var(--gc-inverse-surface);
+  --color-surface-dim: var(--gc-surface-dim);
+  --color-outline-variant: var(--gc-outline-variant);
+  --color-secondary: var(--gc-secondary);
+  --color-tertiary-fixed: var(--gc-tertiary-fixed);
+  --color-primary-fixed-dim: var(--gc-primary-fixed-dim);
+  --color-on-tertiary-fixed-variant: var(--gc-on-tertiary-fixed-variant);
+  --color-on-error: var(--gc-on-error);
+  --color-secondary-container: var(--gc-secondary-container);
+  --color-tertiary: var(--gc-tertiary);
+  --color-on-secondary: var(--gc-on-secondary);
+  --color-on-secondary-container: var(--gc-on-secondary-container);
+  --color-on-secondary-fixed: var(--gc-on-secondary-fixed);
+  --color-on-surface: var(--gc-on-surface);
+  --color-error: var(--gc-error);
+  --color-on-primary-fixed: var(--gc-on-primary-fixed);
+  --color-primary: var(--gc-primary);
+  --color-background: var(--gc-background);
+  --color-tertiary-container: var(--gc-tertiary-container);
+  --color-surface: var(--gc-surface);
+  --color-on-primary: var(--gc-on-primary);
+  --color-on-surface-variant: var(--gc-on-surface-variant);
+  --color-on-secondary-fixed-variant: var(--gc-on-secondary-fixed-variant);
+  --color-on-primary-fixed-variant: var(--gc-on-primary-fixed-variant);
+  --color-surface-tint: var(--gc-surface-tint);
+  --color-on-tertiary-container: var(--gc-on-tertiary-container);
+  --color-tertiary-fixed-dim: var(--gc-tertiary-fixed-dim);
+  --color-secondary-fixed-dim: var(--gc-secondary-fixed-dim);
+  --color-surface-container-high: var(--gc-surface-container-high);
+  --color-surface-container: var(--gc-surface-container);
+  --color-error-container: var(--gc-error-container);
+  --color-surface-variant: var(--gc-surface-variant);
+  --color-on-error-container: var(--gc-on-error-container);
+  --color-inverse-primary: var(--gc-inverse-primary);
+  --color-surface-bright: var(--gc-surface-bright);
+  --color-surface-container-highest: var(--gc-surface-container-highest);
+  --color-on-tertiary: var(--gc-on-tertiary);
+
   --font-headline-xl-mobile: var(--next-font-display), ui-sans-serif, system-ui, sans-serif;
   --font-headline-lg-mobile: var(--next-font-display), ui-sans-serif, system-ui, sans-serif;
   --font-headline-xl: var(--next-font-display), ui-sans-serif, system-ui, sans-serif;
@@ -130,7 +258,7 @@
   --font-code-sm: var(--next-font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Horizontal scroll wali bar (category bar) ka scrollbar chhupane ke liye */
+/* ============ Compositor-friendly UI Motion & Transitions ============ */
 @layer utilities {
   .no-scrollbar {
     scrollbar-width: none;
@@ -138,10 +266,133 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* Entry/Exit animations for Modals & Dropdowns using @starting-style + [data-closing] fallback */
+  .gc-modal-backdrop {
+    opacity: 1;
+    transition: opacity 0.2s ease-out, display 0.2s ease-out;
+    transition-behavior: allow-discrete;
+  }
+  @starting-style {
+    .gc-modal-backdrop {
+      opacity: 0;
+    }
+  }
+  .gc-modal-backdrop:where([data-closing], [hidden]) {
+    opacity: 0;
+  }
+
+  .gc-modal-panel {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition: opacity 0.2s ease-out, translate 0.2s ease-out, scale 0.2s ease-out;
+  }
+  @starting-style {
+    .gc-modal-panel {
+      opacity: 0;
+      translate: 0 10px;
+      scale: 0.98;
+    }
+  }
+  .gc-modal-backdrop:where([data-closing], [hidden]) .gc-modal-panel {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.98;
+  }
+
+  .gc-dropdown {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 0.16s ease-out, translate 0.16s ease-out, display 0.16s ease-out;
+    transition-behavior: allow-discrete;
+  }
+  @starting-style {
+    .gc-dropdown {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+  .gc-dropdown:where([data-closing], [hidden]) {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+
+  .gc-page-enter {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 0.22s ease-out, translate 0.22s ease-out;
+  }
+  @starting-style {
+    .gc-page-enter {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  /* Native details/summary accordion transition */
+  details.gc-accordion::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+  }
+  details.gc-accordion:not([open])::details-content {
+    block-size: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    details.gc-accordion::details-content {
+      transition: block-size 0.22s ease-out, content-visibility 0.22s ease-out, display 0.22s ease-out;
+      transition-behavior: allow-discrete;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .gc-bell-wiggle {
+      animation: gc-wiggle 0.55s ease-in-out;
+    }
+    .gc-heart-pop {
+      animation: gc-pop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gc-modal-panel,
+    .gc-dropdown,
+    .gc-page-enter {
+      translate: none;
+      scale: 1;
+      transition-duration: 0.08s;
+    }
+    @starting-style {
+      .gc-modal-panel,
+      .gc-dropdown,
+      .gc-page-enter {
+        translate: none;
+        scale: 1;
+      }
+    }
+    .gc-modal-backdrop:where([data-closing], [hidden]) .gc-modal-panel,
+    .gc-dropdown:where([data-closing], [hidden]) {
+      translate: none;
+      scale: 1;
+    }
+  }
+}
+
+@keyframes gc-wiggle {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -14deg; }
+  45% { rotate: 12deg; }
+  70% { rotate: -8deg; }
+}
+
+@keyframes gc-pop {
+  0% { scale: 1; }
+  45% { scale: 1.28; }
+  100% { scale: 1; }
 }
 
 @layer base {
-  /* Stitch ke base styles */
   html,
   body {
     margin: 0;
@@ -157,13 +408,12 @@
     margin-bottom: 0 !important;
   }
 
-  /* Tailwind v3 jaisa default behaviour (design v3 par bana tha) */
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--gc-outline-variant, currentcolor);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -171,6 +421,6 @@
   }
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: var(--gc-outline);
   }
 }
