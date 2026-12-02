@@ -12,7 +12,7 @@ export default function CategoryBar({ categories = [] }) {
           <Fragment key={category._id}>
             {index > 0 && <span className="text-outline-variant text-label-sm">/</span>}
             <Link
-              href={`/gigs?category=${category.slug}`}
+              href={`/explore?category=${category.slug}`}
               className="font-label-sm text-label-sm uppercase tracking-wide text-on-surface-variant hover:text-primary whitespace-nowrap"
             >
               {category.name}

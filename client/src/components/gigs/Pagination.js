@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 
 const cellBase = "px-3.5 py-2 font-code-sm text-code-sm border-r border-on-surface";
 
-export default function Pagination({ params, pagination }) {
+export default function Pagination({ params, pagination, basePath = "/explore" }) {
   const { page, totalPages, total } = pagination;
-  const hrefFor = (p) => buildGigsHref(params, { page: p });
+  const hrefFor = (p) => buildGigsHref(params, { page: p }, basePath);
 
   return (
     <nav

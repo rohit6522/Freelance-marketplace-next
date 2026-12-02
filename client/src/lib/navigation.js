@@ -1,19 +1,19 @@
 export const NAV_LINKS = {
-  guest: [{ label: "Explore Gigs", href: "/gigs" }],
+  guest: [{ label: "Explore Gigs", href: "/explore" }],
   client: [
-    { label: "Explore Gigs", href: "/gigs" },
+    { label: "Explore Gigs", href: "/explore" },
     { label: "My Orders", href: "/orders" },
     { label: "Messages", href: "/messages" },
     { label: "Saved Gigs", href: "/dashboard/saved" },
   ],
   freelancer: [
-    { label: "Explore Gigs", href: "/gigs" },
+    { label: "Explore Gigs", href: "/explore" },
     { label: "My Orders", href: "/orders" },
     { label: "Messages", href: "/messages" },
     { label: "Dashboard", href: "/dashboard" },
   ],
   admin: [
-    { label: "Explore Gigs", href: "/gigs" },
+    { label: "Explore Gigs", href: "/explore" },
     { label: "Moderation", href: "/dashboard/admin/reviews" },
     { label: "Users", href: "/dashboard/admin/users" },
     { label: "Dashboard", href: "/dashboard" },

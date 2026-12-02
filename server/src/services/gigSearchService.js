@@ -3,6 +3,7 @@ import Category from "../models/Category.js";
 import FreelancerProfile from "../models/FreelancerProfile.js";
 import { GIG_STATUS, SELLER_TIERS } from "../utils/constants.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
+import { findDidYouMean } from "../utils/levenshtein.js";
 import { getPagination, buildMeta } from "../utils/pagination.js";
 import { attachSellerInfo } from "./sellerService.js";
 
@@ -105,4 +106,75 @@ export const searchGigs = async (params = {}) => {
   ]);
 
   return { gigs: await attachSellerInfo(gigs), pagination: buildMeta(total, page, limit) };
+};
+
+export const getPopularTags = async (limit = 16) => {
+  const rows = await Gig.aggregate([
+    { $match: { status: GIG_STATUS.PUBLISHED } },
+    { $unwind: "$tags" },
+    { $group: { _id: { $toLower: "$tags" }, label: { $first: "$tags" }, count: { $sum: 1 } } },
+    { $sort: { count: -1, label: 1 } },
+    { $limit: limit },
+  ]);
+  return rows.map((r) => ({ tag: r.label, count: r.count }));
+};
+
+export const getGigSuggestions = async (rawQuery = "") => {
+  const q = String(rawQuery || "").trim().slice(0, 80);
+  if (!q) {
+    return { didYouMean: null, categories: [], tags: [], gigs: [] };
+  }
+
+  const rx = new RegExp(escapeRegex(q), "i");
+
+  const [matchingCategories, allCategories, matchingGigs, allTagRows, allGigTitles] = await Promise.all([
+    Category.find({ isActive: true, name: rx }).select("name slug").limit(4).lean(),
+    Category.find({ isActive: true }).select("name").lean(),
+    Gig.find({
+      status: GIG_STATUS.PUBLISHED,
+      $or: [{ title: rx }, { tags: rx }],
+    })
+      .select("title slug startingPrice images ratingAverage")
+      .sort({ ratingAverage: -1, views: -1 })
+      .limit(5)
+      .lean(),
+    Gig.aggregate([
+      { $match: { status: GIG_STATUS.PUBLISHED } },
+      { $unwind: "$tags" },
+      { $group: { _id: { $toLower: "$tags" }, label: { $first: "$tags" }, count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 50 },
+    ]),
+    Gig.find({ status: GIG_STATUS.PUBLISHED }).select("title").limit(100).lean(),
+  ]);
+
+  const matchingTags = allTagRows
+    .filter((r) => rx.test(r.label))
+    .slice(0, 6)
+    .map((r) => r.label);
+
+  let didYouMean = null;
+  if (matchingGigs.length === 0 && matchingCategories.length === 0 && matchingTags.length === 0) {
+    const titleWords = allGigTitles.flatMap((g) => g.title.split(/[^a-zA-Z0-9+#.-]+/).filter((w) => w.length >= 3));
+    const candidates = [
+      ...allCategories.map((c) => c.name),
+      ...allTagRows.map((t) => t.label),
+      ...titleWords,
+    ];
+    didYouMean = findDidYouMean(q, [...new Set(candidates)]);
+  }
+
+  return {
+    didYouMean,
+    categories: matchingCategories,
+    tags: matchingTags,
+    gigs: matchingGigs.map((g) => ({
+      _id: g._id,
+      title: g.title,
+      slug: g.slug,
+      startingPrice: g.startingPrice,
+      image: g.images?.[0]?.url ?? null,
+      ratingAverage: g.ratingAverage,
+    })),
+  };
 };

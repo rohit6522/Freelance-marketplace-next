@@ -28,11 +28,12 @@ export const EXPERIENCE_OPTIONS = [
   { value: "8", label: "8+ years" },
 ];
 
+// Base INR presets (converted dynamically for display in GigFilters)
 export const PRICE_PRESETS = [
-  { label: "Under $50", min: "", max: "50" },
-  { label: "$50 - $150", min: "50", max: "150" },
-  { label: "$150 - $500", min: "150", max: "500" },
-  { label: "$500+", min: "500", max: "" },
+  { label: "Budget Starter", min: "", max: "150" },
+  { label: "Standard Tier", min: "150", max: "400" },
+  { label: "Pro Scope", min: "400", max: "900" },
+  { label: "Enterprise", min: "900", max: "" },
 ];
 
 export const TIER_VALUES = ["pro_verified", "top_rated", "level_2", "rising_talent"];
@@ -64,6 +65,9 @@ export function parseGigParams(sp = {}) {
       .map((s) => s.toLowerCase())
       .filter((s) => /^[a-z0-9-]{1,60}$/.test(s))
       .slice(0, 8),
+    tags: list(sp.tags)
+      .map((s) => s.slice(0, 30))
+      .slice(0, 10),
     tiers: list(sp.tier, TIER_VALUES),
     delivery: num(sp.delivery, { min: 1, max: 90, int: true }),
     experience: num(sp.experience, { min: 0, max: 60, int: true }),
@@ -80,6 +84,7 @@ export function toSearchParams(params, overrides = {}) {
   const out = new URLSearchParams();
   if (v.q) out.set("q", v.q);
   if (v.categories?.length) out.set("category", v.categories.join(","));
+  if (v.tags?.length) out.set("tags", v.tags.join(","));
   if (v.tiers?.length) out.set("tier", v.tiers.join(","));
   for (const key of ["delivery", "experience", "minPrice", "maxPrice", "rating"]) {
     if (v[key] !== "" && v[key] != null) out.set(key, String(v[key]));
@@ -89,9 +94,9 @@ export function toSearchParams(params, overrides = {}) {
   return out;
 }
 
-export function buildGigsHref(params, overrides) {
+export function buildGigsHref(params, overrides, basePath = "/explore") {
   const qs = toSearchParams(params, overrides).toString();
-  return qs ? `/gigs?${qs}` : "/gigs";
+  return qs ? `${basePath}?${qs}` : basePath;
 }
 
 // Backend API ke liye query string (param names URL jaise hi hain)
@@ -105,6 +110,7 @@ export function toApiQuery(params, limit = 12) {
 export const clearedParams = (params) => ({
   q: "",
   categories: [],
+  tags: [],
   tiers: [],
   delivery: "",
   experience: "",
@@ -116,9 +122,9 @@ export const clearedParams = (params) => ({
 });
 
 const priceLabel = (min, max) => {
-  if (min !== "" && max !== "") return `BUDGET: $${min} - $${max}`;
-  if (min !== "") return `BUDGET: $${min}+`;
-  return `BUDGET: Up to $${max}`;
+  if (min !== "" && max !== "") return `BUDGET: ₹${min} - ₹${max}`;
+  if (min !== "") return `BUDGET: ₹${min}+`;
+  return `BUDGET: Up to ₹${max}`;
 };
 
 // "Active Criteria" pills. `remove` wo overrides hain jo is pill ko hata dete hain.
@@ -132,6 +138,14 @@ export function getActivePills(params, categoryNames = {}) {
       key: `category-${slug}`,
       label: `CATEGORY: ${categoryNames[slug] ?? slug}`,
       remove: { categories: params.categories.filter((s) => s !== slug) },
+    });
+  }
+
+  for (const tag of params.tags ?? []) {
+    pills.push({
+      key: `tag-${tag}`,
+      label: `TAG: ${tag}`,
+      remove: { tags: params.tags.filter((t) => t !== tag) },
     });
   }
 

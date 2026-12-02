@@ -5,7 +5,7 @@ import { useBrowse } from "./BrowseContext";
 import { SORT_OPTIONS, buildGigsHref } from "@/lib/gigParams";
 
 export default function SortSelect({ params }) {
-  const { go } = useBrowse();
+  const { go, basePath } = useBrowse();
 
   return (
     <div className="flex items-center gap-space-sm self-start md:self-auto">
@@ -20,7 +20,7 @@ export default function SortSelect({ params }) {
           <select
             id="sortSelect"
             value={params.sort}
-            onChange={(e) => go(buildGigsHref(params, { sort: e.target.value, page: 1 }))}
+            onChange={(e) => go(buildGigsHref(params, { sort: e.target.value, page: 1 }, basePath))}
             className="appearance-none bg-surface-container-lowest text-on-surface font-label-sm text-label-sm py-2 pl-space-sm pr-8 focus:outline-none cursor-pointer"
           >
             {SORT_OPTIONS.map((option) => (

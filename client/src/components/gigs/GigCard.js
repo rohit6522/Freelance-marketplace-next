@@ -1,9 +1,9 @@
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
+import Price from "@/components/ui/Price";
 import FavoriteButton from "./FavoriteButton";
 import { SellerTierPill } from "./SellerTier";
-import { formatPrice } from "@/lib/utils";
 
 export default function GigCard({ gig }) {
   const image = gig.images?.[0]?.url;
@@ -19,7 +19,12 @@ export default function GigCard({ gig }) {
         <div className="relative w-full h-48 bg-surface-container-high overflow-hidden border-b border-outline-variant">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="w-full h-full object-cover" src={image} alt={gig.title} loading="lazy" />
+            <img
+              className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              src={image}
+              alt={gig.title}
+              loading="lazy"
+            />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-outline">
               <Icon name="image" className="text-[40px]" />
@@ -83,7 +88,7 @@ export default function GigCard({ gig }) {
           <div>
             <span className="block font-code-sm text-[11px] text-secondary uppercase font-semibold">Starting At</span>
             <span className="font-headline-md text-headline-md text-on-surface font-bold leading-tight">
-              {formatPrice(gig.startingPrice)}
+              <Price amount={gig.startingPrice} />
             </span>
           </div>
           <Link

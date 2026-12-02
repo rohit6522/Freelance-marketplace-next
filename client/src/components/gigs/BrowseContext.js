@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const BrowseContext = createContext(null);
 
-export function BrowseProvider({ children }) {
+export function BrowseProvider({ basePath = "/explore", children }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -15,7 +15,7 @@ export function BrowseProvider({ children }) {
     [router]
   );
 
-  const value = useMemo(() => ({ go, pending }), [go, pending]);
+  const value = useMemo(() => ({ go, pending, basePath }), [go, pending, basePath]);
   return <BrowseContext.Provider value={value}>{children}</BrowseContext.Provider>;
 }
 

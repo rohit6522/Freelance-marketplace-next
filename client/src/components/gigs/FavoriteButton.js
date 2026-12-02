@@ -1,24 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthModal } from "@/contexts/AuthModalContext";
 import { useFavorites } from "@/hooks/useFavorites";
 import { cn } from "@/lib/utils";
 
 export default function FavoriteButton({ gigId, variant = "card" }) {
   const { status, user } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const { isSaved, toggle } = useFavorites();
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [popping, setPopping] = useState(false);
   const saved = isSaved(gigId);
 
   const onClick = async () => {
     if (status === "unauthenticated") {
-      const next = window.location.pathname + window.location.search;
-      router.push(`/login?next=${encodeURIComponent(next)}`);
+      openAuthModal({ mode: "login", title: "Sign in to save gigs" });
       return;
     }
     if (status !== "authenticated" || busy) return;
@@ -28,6 +28,8 @@ export default function FavoriteButton({ gigId, variant = "card" }) {
     }
 
     setBusy(true);
+    setPopping(true);
+    setTimeout(() => setPopping(false), 320);
     try {
       const nowSaved = await toggle(gigId);
       toast.success(nowSaved ? "Saved to your gigs" : "Removed from saved gigs", { id: "fav-toast" });
@@ -65,7 +67,7 @@ export default function FavoriteButton({ gigId, variant = "card" }) {
           : "bg-surface-container-lowest text-on-surface border-on-surface hover:bg-error hover:text-on-error hover:border-error"
       )}
     >
-      <Icon name="favorite" filled={saved} className="text-[18px]" />
+      <Icon name="favorite" filled={saved} className={cn("text-[18px]", popping && "gc-heart-pop")} />
     </button>
   );
 }
