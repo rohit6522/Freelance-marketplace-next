@@ -36,7 +36,7 @@ const statusHistorySchema = new mongoose.Schema(
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, unique: true },
-    gig: { type: mongoose.Schema.Types.ObjectId, ref: "Gig", required: true },
+    gig: { type: mongoose.Schema.Types.ObjectId, ref: "Gig" },
     client: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     freelancer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
 
@@ -49,6 +49,18 @@ const orderSchema = new mongoose.Schema(
       unlimitedRevisions: { type: Boolean, default: false },
       features: [String],
     },
+    selectedAddOns: {
+      type: [
+        {
+          title: { type: String, required: true, trim: true, maxlength: 80 },
+          price: { type: Number, required: true, min: 0 },
+          deliveryDays: { type: Number, default: 0, min: 0 },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
+    paymentProvider: { type: String, enum: ["simulated", "razorpay"], default: "simulated" },
     amount: { type: Number, required: true, min: 0 }, // hamesha server calculate karega
     requirements: {
       type: String,
@@ -83,6 +95,15 @@ const orderSchema = new mongoose.Schema(
     cancelledAt: Date,
     cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     cancelReason: { type: String, trim: true, maxlength: 500 },
+    disputedAt: Date,
+    disputeBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    disputeReason: { type: String, trim: true, maxlength: 1000 },
+    disputeResolution: {
+      outcome: { type: String, enum: ["refund", "release"] },
+      note: { type: String, trim: true, maxlength: 500 },
+      resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      resolvedAt: Date,
+    },
   },
   { timestamps: true }
 );

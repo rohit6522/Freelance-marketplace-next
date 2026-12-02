@@ -8,6 +8,15 @@ export const createOrderRules = [
     .isString().withMessage("Requirements are required")
     .trim()
     .isLength({ min: 10, max: 3000 }).withMessage("Requirements must be 10 to 3000 characters"),
+  body("selectedAddOns").optional().isArray({ max: 6 }),
+  body("selectedAddOns.*").isString().trim().isLength({ min: 1, max: 120 }),
+  body("requirementFiles").optional().isArray({ max: 5 }).withMessage("At most 5 files"),
+  body("requirementFiles.*.name").isString().trim().isLength({ min: 1, max: 120 }),
+  body("requirementFiles.*.url").isString().trim().isLength({ min: 1, max: 1000 }),
+  body("requirementFiles.*.publicId").optional().isString(),
+  body("requirementFiles.*.size").optional().isInt({ min: 0 }).toInt(),
+  body("requirementFiles.*.mimeType").optional().isString().trim().isLength({ max: 100 }),
+  body("idempotencyKey").optional().isString().trim().isLength({ min: 8, max: 120 }),
 ];
 
 export const listOrderRules = [
@@ -39,6 +48,14 @@ export const revisionRules = [
 ];
 
 export const cancelRules = [body("reason").optional().isString().trim().isLength({ max: 500 })];
+
+export const disputeRules = [
+  param("id").isMongoId().withMessage("Invalid id"),
+  body("reason")
+    .isString().withMessage("Dispute reason is required")
+    .trim()
+    .isLength({ min: 10, max: 1000 }).withMessage("Dispute reason must be 10 to 1000 characters"),
+];
 
 export const milestoneParams = [
   param("id").isMongoId().withMessage("Invalid id"),

@@ -1,5 +1,8 @@
+"use client";
+
 import Icon from "@/components/ui/Icon";
-import { cn, formatMoney } from "@/lib/utils";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { cn } from "@/lib/utils";
 
 function Metric({ label, value, valueClass = "text-on-surface", icon, iconClass, subLabel, subValue, subClass, barClass }) {
   return (
@@ -23,9 +26,10 @@ function Metric({ label, value, valueClass = "text-on-surface", icon, iconClass,
 }
 
 export default function OrderMetrics({ role, counts, summary }) {
+  const { format } = useCurrency();
   const c = counts ?? {};
   const n = (value) => (counts ? String(value ?? 0) : "—");
-  const money = (value) => (summary ? formatMoney(value) : "—");
+  const money = (value) => (summary ? format(value) : "—");
   const isClient = role === "client";
 
   const activeCount = isClient

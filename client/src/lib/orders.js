@@ -5,6 +5,7 @@ export const STATUS_META = {
   in_progress: { label: "In Progress", chip: "bg-tertiary text-surface-container-lowest" },
   delivered: { label: "Delivered", clientLabel: "Awaiting Review", chip: "bg-secondary-fixed text-on-surface" },
   revision_requested: { label: "Revision", chip: "bg-error-container text-on-error-container" },
+  disputed: { label: "Disputed", chip: "bg-error text-on-error" },
   completed: { label: "Completed", chip: "bg-primary-container text-on-primary-container" },
   cancelled: { label: "Cancelled", chip: "bg-surface-dim text-on-surface-variant" },
 };
@@ -15,6 +16,7 @@ export const STATUS_FILTERS = [
   { value: "in_progress", label: "In Progress" },
   { value: "delivered", label: "Delivered" },
   { value: "revision_requested", label: "Revision" },
+  { value: "disputed", label: "Disputed" },
   { value: "completed", label: "Completed" },
   { value: "cancelled", label: "Cancelled" },
 ];
@@ -74,6 +76,8 @@ export function getListMeta(order) {
       return { icon: "sync_problem", text: "Revision requested" };
     case "delivered":
       return { icon: "inventory_2", text: `Delivered ${timeAgo(order.deliveredAt)}` };
+    case "disputed":
+      return { icon: "gavel", text: "Under dispute review" };
     case "completed":
       return { icon: "check_circle", text: `Closed ${formatShortDate(order.completedAt)}` };
     default:

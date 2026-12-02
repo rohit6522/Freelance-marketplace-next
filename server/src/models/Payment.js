@@ -17,18 +17,21 @@ const paymentSchema = new mongoose.Schema(
     platformFee: { type: Number, default: 0, min: 0 },
     netAmount: { type: Number, min: 0 },
     releasedAmount: { type: Number, default: 0, min: 0 },
-    releasedAmount: { type: Number, default: 0, min: 0 },
-    refundedAmount: { type: Number, default: 0, min: 0 }, // <-- ye nayi line
-    currency: { type: String, default: "USD", uppercase: true },
+    refundedAmount: { type: Number, default: 0, min: 0 },
+    currency: { type: String, default: "INR", uppercase: true },
 
     status: {
       type: String,
       enum: Object.values(PAYMENT_STATUS),
       default: PAYMENT_STATUS.PENDING,
     },
-    provider: { type: String, enum: ["simulated"], default: "simulated" },
+    provider: { type: String, enum: ["simulated", "razorpay"], default: "simulated" },
     isSimulated: { type: Boolean, default: true, immutable: true },
     transactionId: { type: String, unique: true },
+    razorpayOrderId: { type: String, index: true },
+    razorpayPaymentId: { type: String, index: true },
+    razorpaySignature: String,
+    idempotencyKey: { type: String },
 
     paidAt: Date,
     releasedAt: Date,
@@ -40,12 +43,17 @@ const paymentSchema = new mongoose.Schema(
 
 paymentSchema.pre("validate", function () {
   if (this.isNew && !this.transactionId) {
-    this.transactionId = `SIM-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+    const prefix = this.provider === "razorpay" ? "RZP" : "SIM";
+    this.transactionId = `${prefix}-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
   }
   this.netAmount = Math.max(0, (this.amount || 0) - (this.platformFee || 0));
 });
 
 paymentSchema.index({ payer: 1, createdAt: -1 });
 paymentSchema.index({ payee: 1, status: 1, createdAt: -1 });
+paymentSchema.index(
+  { payer: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }
+);
 
 export default mongoose.model("Payment", paymentSchema);

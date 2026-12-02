@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import * as orderService from "@/services/orderService";
 import { STATUS_META, formatDateTime, formatShortDate, statusLabel } from "@/lib/orders";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const RELEASABLE = ["in_progress", "delivered", "revision_requested"];
 
 export default function MilestoneTracker({ order, role, onChanged }) {
+  const { format } = useCurrency();
   const [busy, setBusy] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
 
@@ -44,7 +46,7 @@ export default function MilestoneTracker({ order, role, onChanged }) {
       <div className="flex flex-col gap-space-md mt-space-xs">
         {order.milestones.map((m, index) => {
           const title = `Step ${index + 1}: ${m.title}`;
-          const amount = formatPrice(m.amount);
+          const amount = format(m.amount);
 
           if (m.status === "completed") {
             const canRelease = role === "client" && !m.releasedAt && RELEASABLE.includes(order.status);

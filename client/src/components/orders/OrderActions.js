@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { ConfirmDialog, DeliverDialog, ReviewDialog } from "./OrderDialogs";
 import * as orderService from "@/services/orderService";
 import * as reviewService from "@/services/reviewService";
 import { formatDateTime } from "@/lib/orders";
-import { cn, formatPrice, round } from "@/lib/utils";
+import { round } from "@/lib/utils";
 
 const neutralBtn =
   "bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm px-space-md py-2 uppercase transition-colors flex items-center gap-1";
@@ -17,6 +18,7 @@ const primaryBtn =
   "bg-primary hover:bg-primary-container text-on-primary font-label-sm text-label-sm px-space-md py-2 uppercase transition-colors flex items-center gap-1 font-bold";
 
 export default function OrderActions({ order, payment, role, onChanged }) {
+  const { format } = useCurrency();
   const [dialog, setDialog] = useState(null);
   const [reviewState, setReviewState] = useState("unknown"); // unknown | pending | done
   const close = () => setDialog(null);
@@ -27,7 +29,8 @@ export default function OrderActions({ order, payment, role, onChanged }) {
   const pkg = order.selectedPackage;
 
   const remaining = payment ? round(payment.amount - payment.releasedAmount - payment.refundedAmount) : 0;
-  const revisionsLeft = pkg.unlimitedRevisions || order.revisionsUsed < pkg.revisions;
+  const revisionsLeft = pkg.unlimitedRevisions || pkg.revisions === -1 || order.revisionsUsed < pkg.revisions;
+  const canDispute = ["in_progress", "delivered", "revision_requested"].includes(status);
   const lastRevision = order.revisionRequests?.[order.revisionRequests.length - 1];
 
   // Completed order par client ko review baaki hai ya nahi
@@ -62,6 +65,13 @@ export default function OrderActions({ order, payment, role, onChanged }) {
         </p>
       )}
 
+      {status === "disputed" && (
+        <div className="bg-error-container text-on-error-container p-space-sm">
+          <span className="font-label-sm text-label-sm uppercase font-bold block">Dispute under admin review</span>
+          {order.disputeReason && <p className="font-body-sm text-body-sm whitespace-pre-line">{order.disputeReason}</p>}
+        </div>
+      )}
+
       {status === "revision_requested" && lastRevision && (
         <div className="bg-error-container text-on-error-container p-space-sm">
           <span className="font-label-sm text-label-sm uppercase font-bold block">Revision requested</span>
@@ -93,7 +103,7 @@ export default function OrderActions({ order, payment, role, onChanged }) {
               </button>
               <button type="button" onClick={() => setDialog("complete")} className={primaryBtn}>
                 <Icon name="check_circle" className="text-body-sm" />
-                Approve &amp; Release Funds ({formatPrice(remaining)})
+                Approve &amp; Release Funds ({format(remaining)})
               </button>
             </>
           )}
@@ -137,9 +147,23 @@ export default function OrderActions({ order, payment, role, onChanged }) {
               </button>
             </>
           )}
+          {canDispute && (
+            <button type="button" onClick={() => setDialog("dispute")} className={dangerBtn}>
+              <Icon name="gavel" className="text-body-sm" />
+              Open Dispute
+            </button>
+          )}
         </div>
 
-        <span className="font-code-sm text-code-sm text-on-surface-variant">DEMO ESCROW // SIMULATED</span>
+        <div className="flex flex-wrap items-center gap-space-xs">
+          <a href={orderService.invoiceUrl(order._id)} className={neutralBtn}>
+            <Icon name="picture_as_pdf" className="text-body-sm" />
+            PDF Invoice
+          </a>
+          <span className="font-code-sm text-code-sm text-on-surface-variant">
+            {payment?.provider === "razorpay" ? "RAZORPAY TEST // ESCROW" : "DEMO ESCROW // SIMULATED"}
+          </span>
+        </div>
       </div>
 
       {/* Waiting notes */}
@@ -217,9 +241,23 @@ export default function OrderActions({ order, payment, role, onChanged }) {
         open={dialog === "complete"}
         onClose={close}
         title="Approve and complete?"
-        description={`The order is marked completed and the remaining ${formatPrice(remaining)} is released to the seller from the demo escrow.`}
+        description={`The order is marked completed and the remaining ${format(remaining)} is released to the seller from escrow.`}
         confirmLabel="Approve & Release"
         onConfirm={run(() => orderService.complete(order._id), "Order completed. Funds released")}
+      />
+
+      <ConfirmDialog
+        open={dialog === "dispute"}
+        onClose={close}
+        title="Open an order dispute?"
+        description="Escrow funds stay frozen until an admin reviews both sides and either releases payment or issues a refund."
+        confirmLabel="Submit Dispute"
+        danger
+        textLabel="Explain the issue"
+        textMin={10}
+        textMax={1000}
+        textPlaceholder="Describe the dispute clearly for admin moderation..."
+        onConfirm={run((reason) => orderService.dispute(order._id, reason), "Dispute submitted for admin review")}
       />
 
       <DeliverDialog

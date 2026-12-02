@@ -12,10 +12,13 @@ const send = (res, order, message, status = 200) =>
 
 // POST /api/orders   (checkout, simulated payment)
 export const createOrder = asyncHandler(async (req, res) => {
-  // Sirf gigId, tier, requirements. Price ya status body se kabhi nahi lete.
-  const input = pick(req.body, ["gigId", "tier", "requirements"]);
+  // Sirf gigId, tier, requirements, optional selectedAddOns/requirementFiles/idempotencyKey. Price kabhi client se nahi lete.
+  const input = pick(req.body, ["gigId", "tier", "requirements", "selectedAddOns", "idempotencyKey"]);
+  input.requirementFiles = (req.body.requirementFiles || []).map((f) =>
+    pick(f, ["name", "url", "publicId", "size", "mimeType"])
+  );
   const order = await orderService.createOrder(req.user, input);
-  send(res, order, "Order placed. Simulated payment is held in demo escrow.", 201);
+  send(res, order, "Order placed. Payment is held in escrow.", 201);
 });
 
 // GET /api/orders
@@ -83,6 +86,20 @@ export const completeOrder = makeAction({
   toStatus: ORDER_STATUS.COMPLETED,
   message: "Order completed. Remaining simulated funds were released.",
   buildPayload: () => ({ note: "Order completed" }),
+});
+
+export const disputeOrder = makeAction({
+  toStatus: ORDER_STATUS.DISPUTED,
+  message: "Dispute opened. Escrow funds remain frozen until admin review.",
+  buildPayload: (req) => ({ note: "Dispute opened", reason: req.body.reason }),
+});
+
+// GET /api/orders/:id/invoice
+export const downloadInvoice = asyncHandler(async (req, res) => {
+  const { order, buffer } = await orderService.getOrderInvoiceBuffer(req.params.id, req.user);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="invoice-${order.orderNumber}.pdf"`);
+  res.send(buffer);
 });
 
 // PATCH /api/orders/:id/milestones/:milestoneId/complete

@@ -9,7 +9,7 @@ export const metadata = { title: "Checkout" };
 const TIERS = ["basic", "standard", "premium"];
 
 export default async function CheckoutPage({ searchParams }) {
-  const { gig: gigId, tier } = await searchParams;
+  const { gig: gigId, tier, addOns: rawAddOns } = await searchParams;
 
   if (typeof gigId !== "string" || !/^[a-f\d]{24}$/i.test(gigId)) notFound();
 
@@ -20,6 +20,11 @@ export default async function CheckoutPage({ searchParams }) {
   const { gig } = data;
   if (!TIERS.includes(tier) || !gig.packages?.[tier]) redirect(`/gigs/${gig.slug}`);
 
+  const initialAddOnKeys =
+    typeof rawAddOns === "string" && rawAddOns.trim()
+      ? rawAddOns.split(",").map((s) => s.trim()).filter(Boolean)
+      : [];
+
   // Client component ko sirf zaroori data bhejte hain
   const summary = {
     gigId: gig._id,
@@ -29,11 +34,12 @@ export default async function CheckoutPage({ searchParams }) {
     seller: { id: gig.freelancer._id, name: gig.freelancer.name },
     tier,
     pkg: gig.packages[tier],
+    addOns: gig.addOns ?? [],
   };
 
   return (
     <ProtectedRoute roles={[ROLES.CLIENT]}>
-      <CheckoutForm summary={summary} />
+      <CheckoutForm summary={summary} initialAddOnKeys={initialAddOnKeys} />
     </ProtectedRoute>
   );
 }

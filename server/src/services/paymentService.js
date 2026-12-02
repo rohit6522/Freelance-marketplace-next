@@ -12,26 +12,57 @@ export const getPayment = async (orderId, session) => {
 // Order ke saath dikhane ke liye (escrow vault card)
 export const getPaymentForOrder = (orderId) =>
   Payment.findOne({ order: orderId }).select(
-    "amount releasedAmount refundedAmount currency status provider isSimulated transactionId paidAt releasedAt refundedAt"
+    "amount releasedAmount refundedAmount currency status provider isSimulated transactionId razorpayOrderId razorpayPaymentId paidAt releasedAt refundedAt"
   );
 
+export const findOrderByIdempotencyKey = async (payerId, idempotencyKey) => {
+  if (!idempotencyKey) return null;
+  const existing = await Payment.findOne({ payer: payerId, idempotencyKey }).select("order").lean();
+  return existing?.order ?? null;
+};
+
 // SIMULATED checkout: koi asli paisa nahi katta.
-// Real gateway (Stripe/Razorpay) lagane par yahan charge karo, success par hi record banao.
 // Amount hamesha order se aata hai (jo server ne gig ke package se nikala), client se kabhi nahi.
-export const createSimulatedPayment = async (order, session) => {
-  const [payment] = await Payment.create(
-    [
-      {
-        order: order._id,
-        payer: order.client,
-        payee: order.freelancer,
-        amount: order.amount,
-        status: PAYMENT_STATUS.HELD, // demo escrow me "held"
-        paidAt: new Date(),
-      },
-    ],
-    { session }
-  );
+export const createSimulatedPayment = async (order, session, { idempotencyKey } = {}) => {
+  const doc = {
+    order: order._id,
+    payer: order.client,
+    payee: order.freelancer,
+    amount: order.amount,
+    currency: "INR",
+    provider: "simulated",
+    isSimulated: true,
+    status: PAYMENT_STATUS.HELD,
+    paidAt: new Date(),
+  };
+  if (idempotencyKey) doc.idempotencyKey = idempotencyKey;
+
+  const [payment] = await Payment.create([doc], { session });
+  return payment;
+};
+
+export const createRazorpayPayment = async (
+  order,
+  { razorpayOrderId, razorpayPaymentId, razorpaySignature, idempotencyKey },
+  session
+) => {
+  const doc = {
+    order: order._id,
+    payer: order.client,
+    payee: order.freelancer,
+    amount: order.amount,
+    currency: "INR",
+    provider: "razorpay",
+    isSimulated: false,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+    status: PAYMENT_STATUS.HELD,
+    paidAt: new Date(),
+  };
+  if (idempotencyKey) doc.idempotencyKey = idempotencyKey;
+
+  const [payment] = await Payment.create([doc], { session });
   return payment;
 };
 

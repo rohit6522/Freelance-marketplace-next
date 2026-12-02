@@ -3,8 +3,9 @@
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
+import Price from "@/components/ui/Price";
 import { SORT_CHOICES, STATUS_META, getListMeta, statusLabel } from "@/lib/orders";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 function OrderCard({ order, role, active, onSelect }) {
   const meta = getListMeta(order);
@@ -47,7 +48,9 @@ function OrderCard({ order, role, active, onSelect }) {
             {statusLabel(order.status, role)}
           </span>
         </div>
-        <span className="font-headline-sm text-headline-sm text-on-surface font-bold">{formatMoney(order.amount)}</span>
+        <span className="font-headline-sm text-headline-sm text-on-surface font-bold">
+          <Price amount={order.amount} />
+        </span>
       </div>
 
       <h3 className="font-headline-sm text-headline-sm text-on-surface mb-space-xs leading-snug">{order.gig?.title}</h3>

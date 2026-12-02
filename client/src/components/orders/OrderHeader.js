@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
+import Price from "@/components/ui/Price";
 import { STATUS_META, formatIso, statusLabel } from "@/lib/orders";
-import { cn, formatMoney, round } from "@/lib/utils";
+import { cn, round } from "@/lib/utils";
 
 const PAYMENT_TEXT = {
-  held: "Held in demo escrow",
+  held: "Held in escrow",
   released: "Fully released",
   refunded: "Refunded to client",
   pending: "Payment pending",
@@ -28,7 +29,7 @@ export default function OrderHeader({ order, payment, role }) {
       : statusLabel(order.status, role);
 
   const pkg = order.selectedPackage;
-  const revisionsText = pkg.unlimitedRevisions ? "Unlimited" : `${order.revisionsUsed}/${pkg.revisions}`;
+  const revisionsText = pkg.unlimitedRevisions || pkg.revisions === -1 ? "Unlimited" : `${order.revisionsUsed}/${pkg.revisions}`;
   const remaining = payment ? round(payment.amount - payment.releasedAmount - payment.refundedAmount) : 0;
   const longRequirements = (order.requirements ?? "").length > 220;
 
@@ -119,7 +120,9 @@ export default function OrderHeader({ order, payment, role }) {
               <span className="font-label-md text-label-md text-on-surface block leading-tight truncate">
                 {order.client?.companyName || order.client?.name}
               </span>
-              <span className="font-code-sm text-code-sm text-on-surface-variant">Simulated payment</span>
+              <span className="font-code-sm text-code-sm text-on-surface-variant">
+                {payment?.provider === "razorpay" ? "Razorpay Test Mode" : "Demo Escrow"}
+              </span>
             </div>
           </div>
         </div>
@@ -129,7 +132,7 @@ export default function OrderHeader({ order, payment, role }) {
             Vault Commitment
           </span>
           <div className="font-headline-sm text-headline-sm text-primary font-bold leading-tight">
-            {formatMoney(order.amount)} USD
+            <Price amount={order.amount} />
           </div>
           <span className="font-code-sm text-code-sm text-primary uppercase font-bold flex items-center gap-1">
             <Icon name="lock" className="text-body-sm" />
@@ -137,7 +140,7 @@ export default function OrderHeader({ order, payment, role }) {
           </span>
           {payment?.status === "held" && (
             <span className="font-code-sm text-code-sm text-on-surface-variant block">
-              Released {formatMoney(payment.releasedAmount)} · Remaining {formatMoney(remaining)}
+              Released <Price amount={payment.releasedAmount} /> · Remaining <Price amount={remaining} />
             </span>
           )}
         </div>

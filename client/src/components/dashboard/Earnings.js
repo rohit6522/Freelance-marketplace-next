@@ -4,11 +4,13 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import EarningsChart from "./EarningsChart";
 import { EmptyState, ErrorPanel, PageHeader, StatCard } from "./DashboardParts";
+import Price from "@/components/ui/Price";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { useApiData } from "@/hooks/useApiData";
 import * as dashboardService from "@/services/dashboardService";
 import * as paymentService from "@/services/paymentService";
 import { formatShortDate } from "@/lib/orders";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const FILTERS = [
   { value: "", label: "All" },
@@ -27,6 +29,7 @@ const STATUS = {
 
 export default function Earnings() {
   const [filter, setFilter] = useState({ status: "", page: 1 });
+  const { format } = useCurrency();
 
   const summaryFetcher = useCallback(() => paymentService.getSummary(), []);
   const chartFetcher = useCallback(() => dashboardService.freelancer(), []);
@@ -56,9 +59,9 @@ export default function Earnings() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
-        <StatCard label="Total Earned" value={s ? formatMoney(s.released) : "—"} icon="payments" highlight hint="RELEASED TO YOU" loading={summary.loading && !s} />
-        <StatCard label="In Escrow" value={s ? formatMoney(s.inEscrow) : "—"} icon="shield" hint="HELD FOR YOU" loading={summary.loading && !s} />
-        <StatCard label="Refunded" value={s ? formatMoney(s.refunded) : "—"} icon="undo" hint="RETURNED TO CLIENTS" loading={summary.loading && !s} />
+        <StatCard label="Total Earned" value={s ? format(s.released) : "—"} icon="payments" highlight hint="RELEASED TO YOU" loading={summary.loading && !s} />
+        <StatCard label="In Escrow" value={s ? format(s.inEscrow) : "—"} icon="shield" hint="HELD FOR YOU" loading={summary.loading && !s} />
+        <StatCard label="Refunded" value={s ? format(s.refunded) : "—"} icon="undo" hint="RETURNED TO CLIENTS" loading={summary.loading && !s} />
         <StatCard label="Transactions" value={s ? String(s.transactions) : "—"} icon="receipt_long" loading={summary.loading && !s} />
       </div>
 
@@ -131,8 +134,8 @@ export default function Earnings() {
                         )}
                       </td>
                       <td className="p-space-sm text-on-surface">{payment.payer?.name ?? "—"}</td>
-                      <td className="p-space-sm text-right font-code-sm text-code-sm font-bold">{formatMoney(payment.amount)}</td>
-                      <td className="p-space-sm text-right font-code-sm text-code-sm text-primary font-bold">{formatMoney(payment.releasedAmount)}</td>
+                      <td className="p-space-sm text-right font-code-sm text-code-sm font-bold"><Price amount={payment.amount} /></td>
+                      <td className="p-space-sm text-right font-code-sm text-code-sm text-primary font-bold"><Price amount={payment.releasedAmount} /></td>
                       <td className="p-space-sm">
                         <span className={cn("font-label-sm text-label-sm px-space-xs py-0.5 uppercase font-semibold whitespace-nowrap", meta.chip)}>
                           {meta.label}

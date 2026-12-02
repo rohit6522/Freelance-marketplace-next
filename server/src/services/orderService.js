@@ -1,6 +1,8 @@
 import Order from "../models/Order.js";
 import Gig from "../models/Gig.js";
 import User from "../models/User.js";
+import Message from "../models/Message.js";
+import Conversation from "../models/Conversation.js";
 import ApiError from "../utils/ApiError.js";
 import {
   GIG_STATUS,
@@ -17,7 +19,9 @@ import { getPagination, buildMeta } from "../utils/pagination.js";
 import * as paymentService from "./paymentService.js";
 import * as messageService from "./messageService.js";
 import { recomputeSellerStats } from "./sellerService.js";
-import { emitNewMessage, emitOrderUpdated } from "../socket/index.js";
+import { buildOrderInvoicePdf } from "./invoiceService.js";
+import { createNotification } from "./notificationService.js";
+import { emitMessageUpdated, emitNewMessage, emitOrderUpdated } from "../socket/index.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const addDays = (date, days) => new Date(date.getTime() + days * DAY_MS);
@@ -26,8 +30,9 @@ const STATUS_MESSAGES = {
   [ORDER_STATUS.IN_PROGRESS]: "Order accepted. Work has started.",
   [ORDER_STATUS.DELIVERED]: "Work delivered. Waiting for the client's review.",
   [ORDER_STATUS.REVISION_REQUESTED]: "The client requested a revision.",
-  [ORDER_STATUS.COMPLETED]: "Order completed. Remaining demo escrow funds were released (simulated).",
-  [ORDER_STATUS.CANCELLED]: "Order cancelled. Unreleased demo escrow funds were refunded (simulated).",
+  [ORDER_STATUS.DISPUTED]: "A dispute was opened on this order. An admin will review the escrow.",
+  [ORDER_STATUS.COMPLETED]: "Order completed. Remaining escrow funds were released.",
+  [ORDER_STATUS.CANCELLED]: "Order cancelled. Unreleased escrow funds were refunded.",
 };
 
 const getRole = (order, user) => {
@@ -54,7 +59,7 @@ export const withProgress = (order) => {
 
 /* ------------------------------ CREATE ------------------------------ */
 
-export const createOrder = async (client, { gigId, tier, requirements }) => {
+export const computeGigOrderPricing = async (client, { gigId, tier, selectedAddOns = [] }) => {
   const gig = await Gig.findOne({ _id: gigId, status: GIG_STATUS.PUBLISHED });
   if (!gig) throw new ApiError(404, "Gig not found or not available");
   if (gig.freelancer.equals(client._id)) {
@@ -67,8 +72,41 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
   const pkg = gig.packages?.[tier];
   if (!pkg) throw new ApiError(400, `This gig has no ${tier} package`);
 
-  // Price hamesha gig ke package se, client ka bheja hua kuch bhi nahi
-  const amount = pkg.price;
+  const pickedKeys = new Set((selectedAddOns || []).map(String));
+  const resolvedAddOns = (gig.addOns || [])
+    .filter((a, idx) => pickedKeys.has(String(a._id)) || pickedKeys.has(a.title) || pickedKeys.has(String(idx)))
+    .map((a) => ({
+      title: a.title,
+      price: Number(a.price) || 0,
+      deliveryDays: Number(a.deliveryDays) || 0,
+    }));
+
+  const addOnTotal = resolvedAddOns.reduce((sum, a) => sum + a.price, 0);
+  const addOnDays = resolvedAddOns.reduce((sum, a) => sum + a.deliveryDays, 0);
+  const amount = Math.round((Number(pkg.price) + addOnTotal) * 100) / 100;
+  const deliveryDays = (Number(pkg.deliveryDays) || 1) + addOnDays;
+
+  return { gig, pkg, resolvedAddOns, amount, deliveryDays };
+};
+
+export const createOrder = async (
+  client,
+  { gigId, tier, requirements, selectedAddOns = [], requirementFiles = [], idempotencyKey, razorpay = null }
+) => {
+  if (idempotencyKey) {
+    const existingOrderId = await paymentService.findOrderByIdempotencyKey(client._id, idempotencyKey);
+    if (existingOrderId) {
+      const existing = await Order.findById(existingOrderId);
+      if (existing) return existing;
+    }
+  }
+
+  const { gig, pkg, resolvedAddOns, amount, deliveryDays } = await computeGigOrderPricing(client, {
+    gigId,
+    tier,
+    selectedAddOns,
+  });
+
   const amounts = splitAmount(amount, DEFAULT_MILESTONES.map((m) => m.percent));
   const milestones = DEFAULT_MILESTONES.map((m, i) => ({
     title: m.title,
@@ -76,6 +114,9 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
     amount: amounts[i],
     status: "upcoming",
   }));
+
+  const isUnlimited = Boolean(pkg.unlimitedRevisions || pkg.revisions === -1);
+  const paymentProvider = razorpay ? "razorpay" : "simulated";
 
   const { order, sysMsg } = await runInTransaction(async (session) => {
     const [created] = await Order.create(
@@ -87,16 +128,23 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
           selectedPackage: {
             tier,
             name: pkg.name,
-            deliveryDays: pkg.deliveryDays,
-            revisions: pkg.revisions || 0,
-            unlimitedRevisions: Boolean(pkg.unlimitedRevisions),
+            deliveryDays,
+            revisions: isUnlimited ? -1 : pkg.revisions || 0,
+            unlimitedRevisions: isUnlimited,
             features: [...(pkg.features || [])],
           },
+          selectedAddOns: resolvedAddOns,
+          paymentProvider,
           amount,
           requirements,
+          requirementFiles: requirementFiles.slice(0, 5),
           status: ORDER_STATUS.PENDING,
           statusHistory: [
-            { status: ORDER_STATUS.PENDING, changedBy: client._id, note: "Order placed" },
+            {
+              status: ORDER_STATUS.PENDING,
+              changedBy: client._id,
+              note: razorpay ? "Order placed via Razorpay Test Mode" : "Order placed (Instant Demo Escrow)",
+            },
           ],
           milestones,
         },
@@ -104,10 +152,15 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
       { session }
     );
 
-    await paymentService.createSimulatedPayment(created, session);
+    if (razorpay) {
+      await paymentService.createRazorpayPayment(created, { ...razorpay, idempotencyKey }, session);
+    } else {
+      await paymentService.createSimulatedPayment(created, session, { idempotencyKey });
+    }
+
     const sys = await messageService.addOrderSystemMessage(
       created,
-      `Order ${created.orderNumber} placed. Simulated payment of ${formatMoney(created.amount)} is held in demo escrow.`,
+      `Order ${created.orderNumber} placed (${razorpay ? "Razorpay Test Mode" : "Demo Escrow"}). ${formatMoney(created.amount)} held in escrow.`,
       session
     );
     return { order: created, sysMsg: sys };
@@ -121,7 +174,108 @@ export const createOrder = async (client, { gigId, tier, requirements }) => {
       message: sysMsg.message,
     });
   }
+  await createNotification({
+    userId: order.freelancer,
+    type: "order",
+    title: `New order #${order.orderNumber}`,
+    body: `${client.name} placed a ${tier} order (${formatMoney(order.amount)}).`,
+    link: `/orders?id=${order._id}`,
+  });
   return order;
+};
+
+export const acceptCustomOfferOrder = async (client, conversationId, messageId) => {
+  if (client.role !== ROLES.CLIENT) {
+    throw new ApiError(403, "Only clients can accept custom offers");
+  }
+
+  const { conv, message, order, sysMsg } = await runInTransaction(async (session) => {
+    const conv = await Conversation.findOne({ _id: conversationId, participants: client._id }).session(session);
+    if (!conv) throw new ApiError(404, "Conversation not found");
+
+    const message = await Message.findOne({ _id: messageId, conversation: conv._id, type: "offer" }).session(session);
+    if (!message || !message.offer) throw new ApiError(404, "Custom offer not found");
+    if (message.offer.status !== "pending") {
+      throw new ApiError(409, `This offer has already been ${message.offer.status}`);
+    }
+
+    const offer = message.offer;
+    const freelancerId = offer.freelancer || message.sender;
+    const amount = Number(offer.price);
+    const deliveryDays = Number(offer.deliveryDays) || 3;
+    const isUnlimited = offer.revisions === -1;
+    const amounts = splitAmount(amount, DEFAULT_MILESTONES.map((m) => m.percent));
+    const milestones = DEFAULT_MILESTONES.map((m, i) => ({
+      title: m.title,
+      description: m.description,
+      amount: amounts[i],
+      status: "upcoming",
+    }));
+
+    const requirementsText = offer.description?.trim()
+      ? `${offer.title}\n\n${offer.description.trim()}`
+      : `Custom offer accepted: ${offer.title}`;
+
+    const [createdOrder] = await Order.create(
+      [
+        {
+          gig: offer.gig || conv.gig || undefined,
+          client: client._id,
+          freelancer: freelancerId,
+          selectedPackage: {
+            tier: "standard",
+            name: offer.title.slice(0, 60),
+            deliveryDays,
+            revisions: isUnlimited ? -1 : offer.revisions ?? 1,
+            unlimitedRevisions: isUnlimited,
+            features: [],
+          },
+          paymentProvider: "simulated",
+          amount,
+          requirements: requirementsText.length >= 10 ? requirementsText : `${requirementsText} (Custom Offer)`,
+          status: ORDER_STATUS.PENDING,
+          statusHistory: [
+            { status: ORDER_STATUS.PENDING, changedBy: client._id, note: "Order created from Custom Offer" },
+          ],
+          milestones,
+        },
+      ],
+      { session }
+    );
+
+    await paymentService.createSimulatedPayment(createdOrder, session);
+
+    message.offer.status = "accepted";
+    message.offer.order = createdOrder._id;
+    await message.save({ session });
+
+    const sys = await messageService.addOrderSystemMessage(
+      createdOrder,
+      `Custom offer "${offer.title}" accepted! Order ${createdOrder.orderNumber} (${formatMoney(createdOrder.amount)}) held in demo escrow.`,
+      session
+    );
+    return { conv, message, order: createdOrder, sysMsg: sys };
+  });
+
+  await message.populate("sender", "name avatar");
+  emitMessageUpdated({ conversationId: conv._id, message });
+  emitOrderUpdated(order, "created");
+  if (sysMsg) {
+    emitNewMessage({
+      conversationId: sysMsg.conv._id,
+      participants: sysMsg.conv.participants,
+      message: sysMsg.message,
+    });
+  }
+  await createNotification({
+    userId: order.freelancer,
+    type: "offer",
+    title: `Custom offer accepted (#${order.orderNumber})`,
+    body: `${client.name} accepted your custom offer for ${formatMoney(order.amount)}.`,
+    link: `/orders?id=${order._id}`,
+  });
+
+  return { message, order: withProgress(order) };
 };
 
 /* -------------------------- STATUS TRANSITIONS -------------------------- */
@@ -174,11 +328,19 @@ export const changeStatus = async ({ orderId, user, toStatus, payload = {}, allo
 
       case ORDER_STATUS.REVISION_REQUESTED: {
         const pkg = order.selectedPackage;
-        if (!pkg.unlimitedRevisions && order.revisionsUsed >= pkg.revisions) {
+        const isUnlimited = Boolean(pkg.unlimitedRevisions || pkg.revisions === -1);
+        if (!isUnlimited && order.revisionsUsed >= pkg.revisions) {
           throw new ApiError(400, "No revisions are left in this package");
         }
         order.revisionsUsed += 1;
         order.revisionRequests.push({ message: payload.message, requestedAt: now });
+        break;
+      }
+
+      case ORDER_STATUS.DISPUTED: {
+        order.disputedAt = now;
+        order.disputeBy = user._id;
+        order.disputeReason = payload.reason;
         break;
       }
 
@@ -229,6 +391,14 @@ export const changeStatus = async ({ orderId, user, toStatus, payload = {}, allo
       message: sysMsg.message,
     });
   }
+  const recipientId = order.client.equals(user._id) ? order.freelancer : order.client;
+  await createNotification({
+    userId: recipientId,
+    type: toStatus === ORDER_STATUS.DISPUTED ? "dispute" : "order",
+    title: `Order #${order.orderNumber} ${toStatus.replace(/_/g, " ")}`,
+    body: STATUS_MESSAGES[toStatus] || `Status updated to ${toStatus}.`,
+    link: `/orders?id=${order._id}`,
+  });
   return order;
 };
 
@@ -377,4 +547,16 @@ export const getOrderDetails = async (orderId, user) => {
 
   const payment = await paymentService.getPaymentForOrder(order._id);
   return { order: withProgress(order), payment, viewerRole: role };
+};
+
+export const getOrderInvoiceBuffer = async (orderId, user) => {
+  const { order } = await loadOrderFor(orderId, user);
+  await order.populate([
+    { path: "gig", select: "title slug" },
+    { path: "client", select: "name companyName country" },
+    { path: "freelancer", select: "name country" },
+  ]);
+  const payment = await paymentService.getPaymentForOrder(order._id);
+  const buffer = await buildOrderInvoicePdf(order, payment);
+  return { order, buffer };
 };

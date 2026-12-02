@@ -16,4 +16,4 @@ export const splitAmount = (amount, percents) => {
 
 export const round1 = (n) => Math.round((Number(n) + Number.EPSILON) * 10) / 10;
 
-export const formatMoney = (n) => `$${Number(n).toFixed(2)}`;
+export const formatMoney = (n) => `INR ${Number(n || 0).toFixed(2)}`;
