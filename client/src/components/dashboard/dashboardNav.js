@@ -21,8 +21,12 @@ export const DASHBOARD_NAV = {
   ],
   admin: [
     { label: "Overview", href: "/dashboard", icon: "space_dashboard", exact: true },
+    { label: "Disputes", href: "/dashboard/admin/disputes", icon: "gavel" },
     { label: "Reported Reviews", href: "/dashboard/admin/reviews", icon: "flag" },
+    { label: "Gig Moderation", href: "/dashboard/admin/gigs", icon: "inventory_2" },
     { label: "User Management", href: "/dashboard/admin/users", icon: "group" },
+    { label: "Categories", href: "/dashboard/admin/categories", icon: "category" },
+    { label: "Audit Logs", href: "/dashboard/admin/audit-logs", icon: "history" },
     { label: "Account Settings", href: "/dashboard/settings", icon: "settings" },
   ],
 };

@@ -11,6 +11,7 @@ import ContactButton from "@/components/gigs/detail/ContactButton";
 import GigReviews from "@/components/gigs/detail/GigReviews";
 import FaqAccordion from "@/components/gigs/detail/FaqAccordion";
 import { PackageProvider } from "@/components/gigs/detail/PackageContext";
+import JsonLd from "@/components/seo/JsonLd";
 import { serverRequest } from "@/lib/serverApi";
 import { SELLER_TIER_LABELS } from "@/lib/constants";
 import { formatMonthYear } from "@/lib/utils";
@@ -22,7 +23,18 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const { data } = await loadGig(slug);
   if (!data) return { title: "Gig not found" };
-  return { title: data.gig.title, description: data.gig.description?.slice(0, 160) || undefined };
+  const gig = data.gig;
+  const desc = gig.description?.slice(0, 160) || undefined;
+  return {
+    title: gig.title,
+    description: desc,
+    openGraph: {
+      title: gig.title,
+      description: desc,
+      type: "article",
+      images: gig.images?.[0]?.url ? [{ url: gig.images[0].url, alt: gig.title }] : undefined,
+    },
+  };
 }
 
 export default async function GigDetailPage({ params }) {
@@ -71,8 +83,40 @@ export default async function GigDetailPage({ params }) {
     ["Languages", languages || "Not listed"],
   ];
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const gigJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: gig.title,
+    description: gig.description?.slice(0, 300) || undefined,
+    image: gig.images?.[0]?.url || undefined,
+    url: `${siteUrl}/gigs/${gig.slug}`,
+    provider: {
+      "@type": "Person",
+      name: owner.name,
+      url: `${siteUrl}/freelancers/${owner._id}`,
+    },
+    offers: gig.startingPrice
+      ? {
+          "@type": "Offer",
+          price: gig.startingPrice,
+          priceCurrency: "INR",
+          availability: "https://schema.org/InStock",
+        }
+      : undefined,
+    aggregateRating:
+      gig.ratingCount > 0
+        ? {
+            "@type": "AggregateRating",
+            ratingValue: gig.ratingAverage,
+            reviewCount: gig.ratingCount,
+          }
+        : undefined,
+  };
+
   return (
     <div className="flex flex-col w-full">
+      <JsonLd data={gigJsonLd} />
       {gig.status !== "published" && (
         <div className="w-full bg-error-container text-on-error-container">
           <div className="max-w-7xl mx-auto px-margin-sm lg:px-margin py-space-sm font-label-md text-label-md">
@@ -88,15 +132,15 @@ export default async function GigDetailPage({ params }) {
             aria-label="Breadcrumb"
             className="flex items-center gap-space-xs font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant overflow-x-auto py-1"
           >
-            <Link className="hover:text-primary transition-colors whitespace-nowrap" href="/gigs">
-              Home
+            <Link className="hover:text-primary transition-colors whitespace-nowrap" href="/explore">
+              Explore
             </Link>
             <span className="text-outline-variant font-bold">/</span>
             {gig.category && (
               <>
                 <Link
                   className="hover:text-primary transition-colors whitespace-nowrap"
-                  href={`/gigs?category=${gig.category.slug}`}
+                  href={`/explore?category=${gig.category.slug}`}
                 >
                   {gig.category.name}
                 </Link>
@@ -189,7 +233,16 @@ export default async function GigDetailPage({ params }) {
           </div>
         </header>
 
-        <PackageProvider packages={gig.packages} gigId={gig._id} sellerId={owner._id}>
+        <PackageProvider
+          packages={gig.packages}
+          addOns={gig.addOns ?? []}
+          gigId={gig._id}
+          gigSlug={gig.slug}
+          gigTitle={gig.title}
+          gigImage={gig.images?.[0]?.url ?? null}
+          sellerId={owner._id}
+          sellerName={owner.name}
+        >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
             {/* Left column */}
             <section className="lg:col-span-8 flex flex-col gap-space-xl">

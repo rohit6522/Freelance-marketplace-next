@@ -1,10 +1,12 @@
 import Link from "next/link";
 import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
+import Price from "@/components/ui/Price";
+import SearchBar from "@/components/layout/SearchBar";
 import GigCard from "@/components/gigs/GigCard";
+import JsonLd from "@/components/seo/JsonLd";
 import { serverGet } from "@/lib/serverApi";
 import { SELLER_TIER_LABELS } from "@/lib/constants";
-import { formatCompactMoney, formatMoney } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -54,8 +56,22 @@ export default async function HomePage() {
   const spotlight = stats?.spotlight;
   const testimonial = stats?.testimonial;
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "GigCraft",
+    url: siteUrl,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${siteUrl}/explore?q={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+  };
+
   return (
     <div className="flex flex-col w-full">
+      <JsonLd data={websiteJsonLd} />
       {/* Hero & Live Platform Ledger */}
       <section className="w-full bg-surface-container-lowest border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-margin-sm lg:px-margin py-space-xl lg:py-16">
@@ -77,38 +93,14 @@ export default async function HomePage() {
                 and release simulated escrow only when you approve deliverables.
               </p>
 
-              <search>
-                <form action="/gigs" method="GET" className="flex flex-col sm:flex-row gap-space-xs pt-space-xs">
-                  <label htmlFor="home-search-q" className="sr-only">
-                    Search technical services
-                  </label>
-                  <div className="relative flex-1 flex">
-                    <span className="inline-flex items-center px-3.5 bg-surface-container-low border border-r-0 border-on-surface text-on-surface-variant">
-                      <Icon name="search" className="text-lg" />
-                    </span>
-                    <input
-                      id="home-search-q"
-                      type="search"
-                      name="q"
-                      placeholder="Try &quot;Next.js dashboard&quot;, &quot;Figma system&quot;, &quot;REST API&quot;..."
-                      className="w-full bg-surface-container-lowest border border-on-surface px-3.5 py-3 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="bg-primary text-on-primary font-label-md text-label-md uppercase font-bold px-space-lg py-3 border border-on-surface shadow-[2px_2px_0px_#0b1c30] hover:bg-primary-container transition-colors shrink-0"
-                  >
-                    Search Services
-                  </button>
-                </form>
-              </search>
+              <SearchBar variant="hero" />
 
               <div className="flex flex-wrap items-center gap-space-xs pt-space-xs">
                 <span className="font-code-sm text-code-sm uppercase text-on-surface-variant mr-1">Popular:</span>
                 {QUICK_SEARCHES.map((term) => (
                   <Link
                     key={term}
-                    href={`/gigs?q=${encodeURIComponent(term)}`}
+                    href={`/explore?q=${encodeURIComponent(term)}`}
                     className="font-code-sm text-code-sm bg-surface-container-low hover:bg-surface-container border border-outline-variant px-2 py-0.5 text-on-surface transition-colors"
                   >
                     {term}
@@ -118,7 +110,7 @@ export default async function HomePage() {
 
               <div className="flex flex-wrap items-center gap-space-sm pt-space-sm">
                 <Link
-                  href="/gigs"
+                  href="/explore"
                   className="bg-on-surface text-surface-container-lowest font-label-md text-label-md uppercase font-bold px-space-lg py-3 border border-on-surface hover:bg-primary hover:border-primary transition-colors inline-flex items-center gap-space-xs"
                 >
                   Explore Catalog
@@ -148,7 +140,7 @@ export default async function HomePage() {
                 <div className="bg-surface-container-lowest border border-outline-variant p-space-sm">
                   <dt className="font-code-sm text-code-sm uppercase text-on-surface-variant">Escrow Volume</dt>
                   <dd className="font-headline-md text-headline-md text-on-surface font-bold mt-1">
-                    {escrow ? formatCompactMoney(escrow.volume) : "$0"}
+                    {escrow ? <Price amount={escrow.volume} compact /> : <Price amount={0} />}
                   </dd>
                 </div>
                 <div className="bg-surface-container-lowest border border-outline-variant p-space-sm">
@@ -224,7 +216,9 @@ export default async function HomePage() {
               )}
 
               <div className="flex items-center justify-between font-code-sm text-code-sm text-on-surface-variant pt-1">
-                <span>ACTIVE ESCROW: {escrow ? formatMoney(escrow.held) : "$0.00"}</span>
+                <span>
+                  ACTIVE ESCROW: {escrow ? <Price amount={escrow.held} decimals={2} /> : <Price amount={0} decimals={2} />}
+                </span>
                 <Link href="/info/escrow-agreement" className="underline hover:text-primary">
                   Escrow Specs
                 </Link>
