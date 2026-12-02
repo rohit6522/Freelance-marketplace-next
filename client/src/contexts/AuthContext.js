@@ -54,6 +54,19 @@ export function AuthProvider({ children }) {
     [applySession]
   );
 
+  const loginWithFirebase = useCallback(
+    async ({ idToken, role }) => {
+      const authRes = await authService.firebaseAuth({ idToken, role });
+      if (authRes.data?.needsRole) {
+        return { needsRole: true, profile: authRes.data.profile };
+      }
+      const res = await authService.getMe();
+      applySession(res.data);
+      return { needsRole: false, user: res.data.user };
+    },
+    [applySession]
+  );
+
   const logout = useCallback(async () => {
     try {
       await authService.logout();
@@ -69,8 +82,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ...session, refresh, login, register, logout, deactivate }),
-    [session, refresh, login, register, logout, deactivate]
+    () => ({ ...session, refresh, login, register, loginWithFirebase, logout, deactivate }),
+    [session, refresh, login, register, loginWithFirebase, logout, deactivate]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

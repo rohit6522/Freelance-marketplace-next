@@ -2,6 +2,7 @@ import { api } from "@/lib/api";
 
 export const register = (body) => api.post("/auth/register", body);
 export const login = (body) => api.post("/auth/login", body);
+export const firebaseAuth = (body) => api.post("/auth/firebase", body);
 export const logout = () => api.post("/auth/logout");
 export const getMe = () => api.get("/auth/me");
 export const getSocketToken = () => api.get("/auth/socket-token");

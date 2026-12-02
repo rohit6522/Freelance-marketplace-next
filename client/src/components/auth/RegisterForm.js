@@ -9,6 +9,7 @@ import { FieldError, FormAlert, SquareCheckbox } from "./FormParts";
 import { StrengthLabel, StrengthMeter } from "./PasswordStrength";
 import { GithubIcon, GoogleIcon } from "./SocialIcons";
 import { useAuth } from "@/hooks/useAuth";
+import { signInWithOAuthProvider } from "@/lib/firebase";
 import { applyApiErrors } from "@/lib/forms";
 import { validatePassword } from "@/lib/password";
 import { FOCUS_OPTIONS, DOMAIN_CHIPS } from "@/lib/constants";
@@ -55,8 +56,9 @@ const oauthClass =
 const REQUIRED_STAR = <span className="text-primary font-bold">*</span>;
 
 export default function RegisterForm({ initialRole = null }) {
-  const { register: signUp } = useAuth();
+  const { register: signUp, loginWithFirebase } = useAuth();
   const [role, setRole] = useState(initialRole ?? "client");
+  const [oauthBusy, setOauthBusy] = useState(false);
   const [roleChosen, setRoleChosen] = useState(Boolean(initialRole));
   const [showPassword, setShowPassword] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
@@ -121,8 +123,21 @@ export default function RegisterForm({ initialRole = null }) {
     }
   };
 
-  const comingSoon = (provider) =>
-    toast.info(`${provider} sign-up is coming soon. Please complete the form below.`, { id: "oauth-soon" });
+  const handleOAuth = async (provider) => {
+    setFormErrors([]);
+    setOauthBusy(true);
+    try {
+      const { idToken } = await signInWithOAuthProvider(provider);
+      const res = await loginWithFirebase({ idToken, role });
+      if (!res.needsRole) {
+        toast.success(`Welcome to GigCraft, ${res.user.name.split(" ")[0]}!`);
+      }
+    } catch (err) {
+      setFormErrors([err.message || "OAuth sign-up failed"]);
+    } finally {
+      setOauthBusy(false);
+    }
+  };
 
   return (
     <div className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant p-space-md sm:p-space-lg lg:p-space-xl shadow-[2px_2px_0px_#0b1c30]">
@@ -198,11 +213,11 @@ export default function RegisterForm({ initialRole = null }) {
       {/* OAuth */}
       <div className="space-y-space-sm mb-space-lg">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
-          <button type="button" onClick={() => comingSoon("GitHub")} className={oauthClass}>
+          <button type="button" disabled={oauthBusy} onClick={() => handleOAuth("github")} className={oauthClass}>
             <GithubIcon />
             <span>Sign up with GitHub</span>
           </button>
-          <button type="button" onClick={() => comingSoon("Google")} className={oauthClass}>
+          <button type="button" disabled={oauthBusy} onClick={() => handleOAuth("google")} className={oauthClass}>
             <GoogleIcon />
             <span>Sign up with Google</span>
           </button>

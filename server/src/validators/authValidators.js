@@ -73,3 +73,11 @@ export const updateMeRules = [
 export const deactivateRules = [
   body("password").isString().notEmpty().withMessage("Password is required to deactivate your account"),
 ];
+
+export const firebaseAuthRules = [
+  body("idToken").isString().notEmpty().withMessage("Firebase ID token is required"),
+  body("role")
+    .optional({ values: "falsy" })
+    .isIn([ROLES.CLIENT, ROLES.FREELANCER])
+    .withMessage("Role must be client or freelancer"),
+];

@@ -1,23 +1,32 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthModal } from "@/contexts/AuthModalContext";
 import ContactModal from "./ContactModal";
 
 const ProfileContext = createContext(null);
 
 export function ProfileProvider({ freelancer, gigs, children }) {
   const { status, user } = useAuth();
-  const router = useRouter();
+  const { openAuthModal } = useAuthModal();
   const [contact, setContact] = useState({ open: false, mode: "message", topic: "" });
 
   const requestContact = useCallback(
     (options = {}) => {
       if (status === "unauthenticated") {
-        const next = window.location.pathname + window.location.search;
-        router.push(`/login?next=${encodeURIComponent(next)}`);
+        openAuthModal({
+          mode: "login",
+          title: `Sign in to contact ${freelancer.name}`,
+          onSuccess: (authedUser) => {
+            if (authedUser?.role === "client") {
+              setContact({ open: true, mode: options.mode ?? "message", topic: options.topic ?? "" });
+            } else if (authedUser) {
+              toast.info("Only client accounts can message sellers.", { id: "contact-role" });
+            }
+          },
+        });
         return;
       }
       if (status !== "authenticated") return;
@@ -27,7 +36,7 @@ export function ProfileProvider({ freelancer, gigs, children }) {
       }
       setContact({ open: true, mode: options.mode ?? "message", topic: options.topic ?? "" });
     },
-    [status, user, router]
+    [status, user, openAuthModal, freelancer.name]
   );
 
   const closeContact = useCallback(() => setContact((c) => ({ ...c, open: false })), []);

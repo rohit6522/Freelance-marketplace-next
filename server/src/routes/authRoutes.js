@@ -2,20 +2,21 @@ import { Router } from "express";
 import {
   register, login, logout, getMe, updateMe,
   changePassword, forgotPassword, resetPassword,
-  deactivateMe, getSocketToken,
+  deactivateMe, getSocketToken, firebaseAuth,
 } from "../controllers/authController.js";
 import { protect } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
 import {
   registerRules, loginRules, forgotPasswordRules,
-  resetPasswordRules, changePasswordRules, updateMeRules, deactivateRules,
+  resetPasswordRules, changePasswordRules, updateMeRules, deactivateRules, firebaseAuthRules,
 } from "../validators/authValidators.js";
 
 const router = Router();
 
 router.post("/register", authLimiter, registerRules, validate, register);
 router.post("/login", authLimiter, loginRules, validate, login);
+router.post("/firebase", authLimiter, firebaseAuthRules, validate, firebaseAuth);
 router.post("/logout", logout);
 router.post("/forgot-password", authLimiter, forgotPasswordRules, validate, forgotPassword);
 router.patch("/reset-password/:token", authLimiter, resetPasswordRules, validate, resetPassword);

@@ -5,26 +5,22 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthModal } from "@/contexts/AuthModalContext";
 import * as conversationService from "@/services/conversationService";
 import { cn } from "@/lib/utils";
 
 export default function ContactButton({ gigId, sellerId, label, variant = "primary" }) {
   const { status, user } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
-  const onClick = async () => {
-    if (status === "unauthenticated") {
-      const next = window.location.pathname + window.location.search;
-      router.push(`/login?next=${encodeURIComponent(next)}`);
-      return;
-    }
-    if (status !== "authenticated" || busy) return;
-    if (user._id === sellerId) {
+  const startChat = async (activeUser) => {
+    if (activeUser._id === sellerId) {
       toast.info("This is your own gig.", { id: "contact-own" });
       return;
     }
-    if (user.role !== "client") {
+    if (activeUser.role !== "client") {
       toast.info("Only client accounts can start a conversation. Freelancers reply from Messages.", { id: "contact-role" });
       return;
     }
@@ -37,6 +33,21 @@ export default function ContactButton({ gigId, sellerId, label, variant = "prima
       toast.error(err.message);
       setBusy(false);
     }
+  };
+
+  const onClick = async () => {
+    if (status === "unauthenticated") {
+      openAuthModal({
+        mode: "login",
+        title: "Sign in to message this seller",
+        onSuccess: (authedUser) => {
+          if (authedUser) startChat(authedUser);
+        },
+      });
+      return;
+    }
+    if (status !== "authenticated" || busy) return;
+    await startChat(user);
   };
 
   return (

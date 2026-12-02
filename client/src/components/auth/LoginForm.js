@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
+import Modal from "@/components/ui/Modal";
 import { FieldError, FormAlert } from "./FormParts";
 import { GithubIcon, GoogleIcon } from "./SocialIcons";
 import { useAuth } from "@/hooks/useAuth";
+import { signInWithOAuthProvider } from "@/lib/firebase";
 import { applyApiErrors } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +25,11 @@ const oauthClass =
   "group flex items-center justify-center gap-space-sm px-4 py-3 bg-surface-container-lowest border border-on-surface hover:bg-surface-container-low transition-all text-on-surface font-label-md text-label-md";
 
 export default function LoginForm() {
-  const { login } = useAuth();
+  const { login, loginWithFirebase } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
+  const [oauthBusy, setOauthBusy] = useState(false);
+  const [oauthPending, setOauthPending] = useState(null);
 
   const {
     register,
@@ -52,8 +56,39 @@ export default function LoginForm() {
     }
   };
 
-  const comingSoon = (provider) =>
-    toast.info(`${provider} sign-in is coming soon. Please use your email and password.`, { id: "oauth-soon" });
+  const handleOAuth = async (provider) => {
+    setFormErrors([]);
+    setOauthBusy(true);
+    try {
+      const { idToken } = await signInWithOAuthProvider(provider);
+      const res = await loginWithFirebase({ idToken });
+      if (res.needsRole) {
+        setOauthPending({ idToken, profile: res.profile });
+      } else {
+        toast.success(`Welcome back, ${res.user.name.split(" ")[0]}!`);
+      }
+    } catch (err) {
+      setFormErrors([err.message || "OAuth sign-in failed"]);
+    } finally {
+      setOauthBusy(false);
+    }
+  };
+
+  const finishOAuthRole = async (role) => {
+    if (!oauthPending) return;
+    setOauthBusy(true);
+    try {
+      const res = await loginWithFirebase({ idToken: oauthPending.idToken, role });
+      if (!res.needsRole) {
+        setOauthPending(null);
+        toast.success(`Welcome to GigCraft, ${res.user.name.split(" ")[0]}!`);
+      }
+    } catch (err) {
+      setFormErrors([err.message || "Could not finish account setup"]);
+    } finally {
+      setOauthBusy(false);
+    }
+  };
 
   return (
     <div className="lg:col-span-7 p-space-md sm:p-space-lg lg:p-space-xl flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-outline-variant">
@@ -76,15 +111,45 @@ export default function LoginForm() {
 
         {/* OAuth */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-sm mb-space-lg">
-          <button type="button" onClick={() => comingSoon("GitHub")} className={oauthClass}>
+          <button type="button" disabled={oauthBusy} onClick={() => handleOAuth("github")} className={oauthClass}>
             <GithubIcon className="w-5 h-5 fill-current text-on-surface" />
             <span>GitHub Workspace</span>
           </button>
-          <button type="button" onClick={() => comingSoon("Google")} className={oauthClass}>
+          <button type="button" disabled={oauthBusy} onClick={() => handleOAuth("google")} className={oauthClass}>
             <GoogleIcon />
             <span>Google Cloud Identity</span>
           </button>
         </div>
+
+        <Modal open={Boolean(oauthPending)} onClose={() => setOauthPending(null)} labelledBy="oauth-role-title" className="max-w-md p-space-lg">
+          <span className="font-code-sm text-code-sm uppercase text-primary font-bold block">CHOOSE ACCOUNT ROLE</span>
+          <h2 id="oauth-role-title" className="font-headline-sm text-headline-sm uppercase text-on-surface mt-1">
+            Complete your signup, {oauthPending?.profile?.name}
+          </h2>
+          <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 mb-space-md">
+            Select whether you are joining GigCraft to hire talent or sell technical services.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+            <button
+              type="button"
+              disabled={oauthBusy}
+              onClick={() => finishOAuthRole("client")}
+              className="p-space-md border-2 border-on-surface bg-surface-container-low hover:bg-surface-container text-left"
+            >
+              <span className="font-label-md text-label-md uppercase font-bold block text-on-surface">Client</span>
+              <span className="font-body-sm text-body-sm text-on-surface-variant">Hire specialists</span>
+            </button>
+            <button
+              type="button"
+              disabled={oauthBusy}
+              onClick={() => finishOAuthRole("freelancer")}
+              className="p-space-md border-2 border-on-surface bg-surface-container-low hover:bg-surface-container text-left"
+            >
+              <span className="font-label-md text-label-md uppercase font-bold block text-on-surface">Freelancer</span>
+              <span className="font-body-sm text-body-sm text-on-surface-variant">Offer services</span>
+            </button>
+          </div>
+        </Modal>
 
         {/* Divider */}
         <div className="relative flex items-center justify-center my-space-lg">

@@ -10,6 +10,7 @@ import { FOCUS_AREAS } from "../utils/focusAreas.js";
 import { runInTransaction } from "../utils/transaction.js";
 import { sendTokenCookie, clearTokenCookie, signSocketToken } from "../utils/token.js";
 import { sendPasswordResetEmail } from "../services/emailService.js";
+import { verifyFirebaseIdToken } from "../config/firebaseAdmin.js";
 
 // POST /api/auth/register
 export const register = asyncHandler(async (req, res) => {
@@ -213,4 +214,87 @@ export const deactivateMe = asyncHandler(async (req, res) => {
 
   clearTokenCookie(res);
   res.json({ success: true, message: "Your account has been deactivated" });
+});
+
+// POST /api/auth/firebase
+export const firebaseAuth = asyncHandler(async (req, res) => {
+  const { idToken, role } = req.body;
+  const decoded = await verifyFirebaseIdToken(idToken);
+
+  const uid = decoded.uid;
+  const email = decoded.email?.toLowerCase();
+  if (!email) {
+    throw new ApiError(400, "Your OAuth provider did not return an email address");
+  }
+
+  const signInProvider = decoded.firebase?.sign_in_provider || "";
+  const authProvider = signInProvider.includes("github") ? "github" : "google";
+
+  let user = await User.findOne({
+    $or: [{ firebaseUid: uid }, { email }],
+  });
+
+  if (user) {
+    if (!user.isActive) throw new ApiError(403, "This account has been deactivated");
+    if (!user.firebaseUid) {
+      user.firebaseUid = uid;
+      if (user.authProvider === "local") user.authProvider = authProvider;
+      if (!user.avatar?.url && decoded.picture) user.avatar = { url: decoded.picture };
+      await user.save();
+    }
+    sendTokenCookie(res, user._id, true);
+    return res.json({
+      success: true,
+      message: "Signed in successfully",
+      data: { user, needsRole: false },
+    });
+  }
+
+  // First-time OAuth user: ask user to pick client vs freelancer before creating account
+  if (!role) {
+    return res.json({
+      success: true,
+      data: {
+        needsRole: true,
+        profile: {
+          name: decoded.name || email.split("@")[0],
+          email,
+          avatarUrl: decoded.picture || null,
+          provider: authProvider,
+        },
+      },
+    });
+  }
+
+  const fallbackName = (decoded.name || email.split("@")[0] || "GigCraft Member").slice(0, 60);
+  const safeName = fallbackName.length >= 2 ? fallbackName : `${fallbackName} User`;
+
+  user = await runInTransaction(async (session) => {
+    const [created] = await User.create(
+      [
+        {
+          name: safeName,
+          email,
+          role,
+          authProvider,
+          firebaseUid: uid,
+          avatar: decoded.picture ? { url: decoded.picture } : undefined,
+          termsAcceptedAt: new Date(),
+        },
+      ],
+      { session }
+    );
+
+    if (created.role === ROLES.FREELANCER) {
+      await FreelancerProfile.create([{ user: created._id }], { session });
+    }
+    return created;
+  });
+
+  sendTokenCookie(res, user._id, true);
+  res.status(201).json({
+    success: true,
+    message: "Account created successfully",
+    data: { user, needsRole: false },
+  });
 });
