@@ -1,14 +1,24 @@
-const DEMO_HOSTS = ["https://picsum.photos/", "https://fastly.picsum.photos/"];
+const BLOCKED_HOST_RE = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+)$/i;
 
 export const isAllowedMediaUrl = (url) => {
   if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > 1000) return false;
 
-  if (url.startsWith("/uploads/")) return true;
+  if (trimmed.startsWith("/uploads/")) return true;
 
   const cloud = process.env.CLOUDINARY_CLOUD_NAME;
-  if (cloud && url.startsWith(`https://res.cloudinary.com/${cloud}/`)) return true;
+  if (cloud && trimmed.startsWith(`https://res.cloudinary.com/${cloud}/`)) return true;
 
-  if (process.env.NODE_ENV === "production") return false;
-  if (!cloud) return /^https?:\/\/\S+$/.test(url); // Cloudinary abhi set nahi hua (dev)
-  return DEMO_HOSTS.some((host) => url.startsWith(host));
+  try {
+    const parsed = new URL(trimmed);
+    const allowHttp = process.env.NODE_ENV !== "production";
+    if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
+      return false;
+    }
+    if (BLOCKED_HOST_RE.test(parsed.hostname)) return false;
+    return Boolean(parsed.hostname && parsed.hostname.includes("."));
+  } catch {
+    return false;
+  }
 };

@@ -8,10 +8,10 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { pick } from "../utils/pick.js";
 import { getPagination, buildMeta } from "../utils/pagination.js";
 import { GIG_STATUS, ORDER_STATUS, PACKAGE_TIERS } from "../utils/constants.js";
-import { searchGigs } from "../services/gigSearchService.js";
+import { searchGigs, getGigSuggestions as fetchSuggestions, getPopularTags as fetchPopularTags } from "../services/gigSearchService.js";
 import { getFreelancerStats } from "../services/freelancerStatsService.js";
 
-const GIG_FIELDS = ["title", "description", "category", "tags", "images", "deliverables", "faqs"];
+const GIG_FIELDS = ["title", "description", "category", "tags", "images", "deliverables", "faqs", "addOns"];
 const PACKAGE_FIELDS = ["name", "description", "price", "deliveryDays", "revisions", "unlimitedRevisions", "features"];
 
 const ACTIVE_ORDER_STATUSES = [
@@ -40,6 +40,18 @@ const findOwnedGig = async (id, userId) => {
   if (!gig) throw new ApiError(404, "Gig not found");
   return gig;
 };
+
+// GET /api/gigs/suggestions?q=...
+export const getGigSuggestions = asyncHandler(async (req, res) => {
+  const data = await fetchSuggestions(req.query.q);
+  res.json({ success: true, data });
+});
+
+// GET /api/gigs/tags
+export const getPopularTags = asyncHandler(async (req, res) => {
+  const tags = await fetchPopularTags();
+  res.json({ success: true, data: { tags } });
+});
 
 // GET /api/gigs   (public search, filters, sort, pagination)
 export const listGigs = asyncHandler(async (req, res) => {

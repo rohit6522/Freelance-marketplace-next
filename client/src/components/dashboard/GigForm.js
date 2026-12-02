@@ -39,6 +39,7 @@ export default function GigForm({ gig = null, categories }) {
     formState: { errors },
   } = useForm({ defaultValues: gig ? gigToFormValues(gig) : defaultGigValues() });
 
+  const addOns = useFieldArray({ control, name: "addOns" });
   const deliverables = useFieldArray({ control, name: "deliverables" });
   const faqs = useFieldArray({ control, name: "faqs" });
   const fieldError = (path) => get(errors, path)?.message;
@@ -216,7 +217,7 @@ export default function GigForm({ gig = null, categories }) {
                 </Field>
 
                 <div className="grid grid-cols-2 gap-space-sm">
-                  <Field label="Price (USD)" htmlFor={`${tier}-price`} required error={fieldError(`${tier}.price`)}>
+                  <Field label="Price (INR)" htmlFor={`${tier}-price`} required error={fieldError(`${tier}.price`)}>
                     <input
                       id={`${tier}-price`}
                       type="number"
@@ -277,6 +278,64 @@ export default function GigForm({ gig = null, categories }) {
             );
           })}
         </div>
+      </Section>
+
+      {/* Optional Add-ons */}
+      <Section eyebrow="04B // ADD-ONS" title="Optional gig extras" description="Optional paid extras buyers can attach to any package (up to 6).">
+        {addOns.fields.map((field, index) => (
+          <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-space-sm items-start border border-outline-variant p-space-sm bg-surface-container-low">
+            <input
+              aria-label={`Add-on ${index + 1} title`}
+              maxLength={80}
+              placeholder="Title (e.g. Source files or Express delivery)"
+              className={cn(inputClass(false), "md:col-span-4")}
+              {...register(`addOns.${index}.title`)}
+            />
+            <input
+              aria-label={`Add-on ${index + 1} description`}
+              maxLength={200}
+              placeholder="Short description (optional)"
+              className={cn(inputClass(false), "md:col-span-4")}
+              {...register(`addOns.${index}.description`)}
+            />
+            <input
+              aria-label={`Add-on ${index + 1} price INR`}
+              type="number"
+              min="1"
+              max="50000"
+              step="1"
+              placeholder="Price INR"
+              className={cn(inputClass(false), "md:col-span-2")}
+              {...register(`addOns.${index}.price`)}
+            />
+            <input
+              aria-label={`Add-on ${index + 1} extra days`}
+              type="number"
+              min="0"
+              max="30"
+              step="1"
+              placeholder="+Days"
+              className={cn(inputClass(false), "md:col-span-1")}
+              {...register(`addOns.${index}.deliveryDays`)}
+            />
+            <button
+              type="button"
+              onClick={() => addOns.remove(index)}
+              aria-label={`Remove add-on ${index + 1}`}
+              className="md:col-span-1 h-11 border border-outline flex items-center justify-center hover:bg-error hover:text-on-error hover:border-error"
+            >
+              <Icon name="delete" className="text-body-md" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          disabled={addOns.fields.length >= 6}
+          onClick={() => addOns.append({ title: "", description: "", price: "", deliveryDays: "0" })}
+          className="font-label-sm text-label-sm uppercase font-bold text-primary hover:underline disabled:opacity-50 disabled:no-underline"
+        >
+          + Add gig extra ({addOns.fields.length}/6)
+        </button>
       </Section>
 
       {/* Deliverables */}

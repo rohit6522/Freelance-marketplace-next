@@ -10,6 +10,7 @@ const IS_DEV = process.env.NODE_ENV !== "production";
 export default function ImageUploader({ value, onChange, max, onRemoveSaved }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [urlInput, setUrlInput] = useState("");
 
   const pick = async (e) => {
     const picked = Array.from(e.target.files ?? []);
@@ -40,6 +41,32 @@ export default function ImageUploader({ value, onChange, max, onRemoveSaved }) {
     if (value.length >= max) return;
     const seed = Math.random().toString(16).slice(2, 10);
     onChange([...value, { url: `https://picsum.photos/seed/${seed}/800/500` }]);
+  };
+
+  const addByUrl = () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    if (value.length >= max) {
+      setError(`You can attach up to ${max} images.`);
+      return;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:" && (process.env.NODE_ENV === "production" || parsed.protocol !== "http:")) {
+        setError("Please enter a valid https:// image URL.");
+        return;
+      }
+    } catch {
+      setError("Please enter a valid image URL.");
+      return;
+    }
+    if (value.some((item) => item.url === trimmed)) {
+      setError("This image URL has already been added.");
+      return;
+    }
+    setError("");
+    onChange([...value, { url: trimmed }]);
+    setUrlInput("");
   };
 
   const remove = (index) => {
@@ -98,6 +125,32 @@ export default function ImageUploader({ value, onChange, max, onRemoveSaved }) {
           </label>
         )}
       </div>
+
+      {value.length < max && (
+        <div className="mt-space-sm flex flex-col sm:flex-row gap-space-xs">
+          <input
+            type="url"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addByUrl();
+              }
+            }}
+            placeholder="Or paste an image URL (https://res.cloudinary.com/...)"
+            aria-label="Paste image URL"
+            className="flex-1 bg-surface-container-low border border-outline-variant px-space-sm py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            onClick={addByUrl}
+            className="px-space-md py-2 bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface font-label-sm text-label-sm uppercase font-bold transition-colors"
+          >
+            Add URL
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-space-sm mt-space-xs">
         <p className="font-code-sm text-code-sm text-on-surface-variant">

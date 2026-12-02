@@ -25,10 +25,15 @@ const gigRules = (isCreate) => {
     body("packages.*.description").isString().trim().isLength({ min: 1, max: 300 }),
     body("packages.*.price").isFloat({ min: 5, max: 100000 }).withMessage("Price must be between 5 and 100000").toFloat(),
     body("packages.*.deliveryDays").isInt({ min: 1, max: 90 }).withMessage("Delivery must be 1 to 90 days").toInt(),
-    body("packages.*.revisions").optional().isInt({ min: 0, max: 50 }).toInt(),
+    body("packages.*.revisions").optional().isInt({ min: -1, max: 50 }).toInt(),
     body("packages.*.unlimitedRevisions").optional().isBoolean().toBoolean(),
     body("packages.*.features").optional().isArray({ max: 10 }),
     body("packages.*.features.*").isString().trim().isLength({ min: 1, max: 120 }),
+    body("addOns").optional().isArray({ max: 6 }),
+    body("addOns.*.title").isString().trim().isLength({ min: 2, max: 80 }),
+    body("addOns.*.description").optional().isString().trim().isLength({ max: 200 }),
+    body("addOns.*.price").isFloat({ min: 1, max: 50000 }).toFloat(),
+    body("addOns.*.deliveryDays").optional().isInt({ min: 0, max: 30 }).toInt(),
   ];
 };
 

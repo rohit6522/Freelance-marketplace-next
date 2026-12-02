@@ -1,13 +1,14 @@
 "use client";
 
+import Price from "@/components/ui/Price";
 import { usePackages } from "./PackageContext";
-import { formatPrice, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const HEADINGS = { basic: "Basic Tier", standard: "Standard (Recommended)", premium: "Premium Tier" };
 
 const deliveryText = (days) => `${days} ${days === 1 ? "Day" : "Days"}`;
 const revisionText = (pkg) =>
-  pkg.unlimitedRevisions ? "Unlimited" : `${pkg.revisions} ${pkg.revisions === 1 ? "Round" : "Rounds"}`;
+  pkg.unlimitedRevisions || pkg.revisions === -1 ? "Unlimited" : `${pkg.revisions} ${pkg.revisions === 1 ? "Round" : "Rounds"}`;
 
 export default function PackageTable() {
   const { packages, available, select } = usePackages();
@@ -56,7 +57,7 @@ export default function PackageTable() {
                       tier === "standard" ? "text-on-primary-fixed" : "text-on-surface"
                     )}
                   >
-                    {formatPrice(packages[tier].price)}
+                    <Price amount={packages[tier].price} />
                   </div>
                 </th>
               ))}

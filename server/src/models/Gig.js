@@ -15,7 +15,7 @@ const packageSchema = new mongoose.Schema(
       max: [100000, "Maximum package price is 100000"],
     },
     deliveryDays: { type: Number, required: true, min: 1, max: 90 },
-    revisions: { type: Number, default: 0, min: 0, max: 50 },
+    revisions: { type: Number, default: 0, min: -1, max: 50 },
     unlimitedRevisions: { type: Boolean, default: false },
     features: {
       type: [{ type: String, trim: true, maxlength: 120 }],
@@ -23,6 +23,16 @@ const packageSchema = new mongoose.Schema(
     },
   },
   { _id: false }
+);
+
+const addOnSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 80 },
+    description: { type: String, trim: true, maxlength: 200 },
+    price: { type: Number, required: true, min: 1, max: 50000 },
+    deliveryDays: { type: Number, default: 0, min: 0, max: 30 },
+  },
+  { _id: true }
 );
 
 const gigSchema = new mongoose.Schema(
@@ -68,6 +78,10 @@ const gigSchema = new mongoose.Schema(
       basic: packageSchema,
       standard: packageSchema,
       premium: packageSchema,
+    },
+    addOns: {
+      type: [addOnSchema],
+      validate: [(arr) => arr.length <= 6, "At most 6 add-ons"],
     },
     faqs: {
       type: [
@@ -123,6 +137,10 @@ gigSchema.pre("validate", function () {
 
   // Starting price aur minimum delivery packages se nikalo
   const tiers = PACKAGE_TIERS.map((t) => this.packages?.[t]).filter(Boolean);
+  for (const pkg of tiers) {
+    if (pkg.revisions === -1) pkg.unlimitedRevisions = true;
+    else if (pkg.unlimitedRevisions) pkg.revisions = -1;
+  }
   this.startingPrice = tiers.length ? Math.min(...tiers.map((p) => p.price)) : 0;
   this.minDeliveryDays = tiers.length
     ? Math.min(...tiers.map((p) => p.deliveryDays))

@@ -15,6 +15,7 @@ export const defaultGigValues = () => ({
   title: "",
   category: "",
   description: "",
+  addOns: [],
   deliverables: [],
   faqs: [],
   basic: emptyPackage("Basic"),
@@ -27,13 +28,14 @@ export function gigToFormValues(gig) {
   const pkg = (tier) => {
     const p = gig.packages?.[tier];
     if (!p) return emptyPackage(TIER_TITLES[tier]);
+    const unlimited = Boolean(p.unlimitedRevisions || p.revisions === -1);
     return {
       name: p.name ?? TIER_TITLES[tier],
       description: p.description ?? "",
       price: p.price != null ? String(p.price) : "",
       deliveryDays: p.deliveryDays != null ? String(p.deliveryDays) : "",
-      revisions: p.revisions != null ? String(p.revisions) : "",
-      unlimitedRevisions: Boolean(p.unlimitedRevisions),
+      revisions: unlimited ? "-1" : p.revisions != null ? String(p.revisions) : "",
+      unlimitedRevisions: unlimited,
       featuresText: (p.features ?? []).join("\n"),
     };
   };
@@ -42,6 +44,12 @@ export function gigToFormValues(gig) {
     title: gig.title ?? "",
     category: gig.category?._id ?? "",
     description: gig.description ?? "",
+    addOns: (gig.addOns ?? []).map((a) => ({
+      title: a.title ?? "",
+      description: a.description ?? "",
+      price: a.price != null ? String(a.price) : "",
+      deliveryDays: a.deliveryDays != null ? String(a.deliveryDays) : "0",
+    })),
     deliverables: (gig.deliverables ?? []).map((d) => ({ title: d.title ?? "", description: d.description ?? "" })),
     faqs: (gig.faqs ?? []).map((f) => ({ question: f.question ?? "", answer: f.answer ?? "" })),
     basic: pkg("basic"),
@@ -68,8 +76,8 @@ function buildPackage(tier, p) {
   const description = p.description.trim();
   const price = Number(p.price);
   const days = Number(p.deliveryDays);
-  const unlimited = Boolean(p.unlimitedRevisions);
-  const revisions = unlimited || p.revisions === "" ? 0 : Number(p.revisions);
+  const unlimited = Boolean(p.unlimitedRevisions || Number(p.revisions) === -1);
+  const revisions = unlimited ? -1 : p.revisions === "" ? 0 : Number(p.revisions);
   const features = lines(p.featuresText);
 
   if (!name || name.length > 60) add("name", "name is required (up to 60 characters)");
@@ -130,12 +138,28 @@ export function buildGigPayload(values, { tags, images, publish }) {
     else faqs.push({ question: q, answer: a });
   });
 
+  const addOns = [];
+  (values.addOns ?? []).forEach((row, i) => {
+    const t = row.title?.trim() ?? "";
+    const d = row.description?.trim() ?? "";
+    const hasPrice = row.price !== "" && row.price != null;
+    if (!t && !d && !hasPrice) return;
+    const price = Number(row.price);
+    const deliveryDays = row.deliveryDays === "" || row.deliveryDays == null ? 0 : Number(row.deliveryDays);
+    if (t.length < 2 || t.length > 80) problems.push({ field: null, message: `Add-on ${i + 1}: title must be 2 to 80 characters` });
+    else if (d.length > 200) problems.push({ field: null, message: `Add-on ${i + 1}: description is up to 200 characters` });
+    else if (!Number.isFinite(price) || price < 1 || price > 50000) problems.push({ field: null, message: `Add-on ${i + 1}: price must be 1 to 50000` });
+    else if (!Number.isInteger(deliveryDays) || deliveryDays < 0 || deliveryDays > 30) problems.push({ field: null, message: `Add-on ${i + 1}: extra days must be 0 to 30` });
+    else addOns.push({ title: t, description: d, price, deliveryDays });
+  });
+
   const payload = {
     title,
     category: values.category,
     description,
     tags,
     images: images.map(({ url, publicId }) => (publicId ? { url, publicId } : { url })),
+    addOns,
     deliverables,
     faqs,
     packages,
