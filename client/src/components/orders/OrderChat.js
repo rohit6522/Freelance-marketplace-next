@@ -24,10 +24,12 @@ function SystemStamp({ text }) {
   );
 }
 
-function Bubble({ message, sellerId }) {
+function Bubble({ message, sellerId, meId }) {
   if (message.type === "system") return <SystemStamp text={message.text} />;
 
   const isSeller = message.sender?._id === sellerId;
+  const isOwn = message.sender?._id === meId;
+  const isSeen = isOwn && (message.readBy?.length ?? 0) > 1;
 
   return (
     <div className={cn("flex items-start gap-space-sm", isSeller && "flex-row-reverse")}>
@@ -63,6 +65,12 @@ function Bubble({ message, sellerId }) {
                 {file.name}
               </a>
             ))}
+          </div>
+        )}
+        {isOwn && (
+          <div className="flex items-center justify-end gap-1 font-code-sm text-[10px] uppercase text-on-surface-variant">
+            <Icon name={isSeen ? "done_all" : "done"} className={cn("text-[13px]", isSeen && "text-primary")} />
+            <span>{isSeen ? "Seen" : "Sent"}</span>
           </div>
         )}
       </div>
@@ -146,18 +154,31 @@ export default function OrderChat({ order, refreshKey, actions }) {
       }
     };
 
+    const onRead = (payload) => {
+      if (payload?.conversationId !== conversationId || !payload.readerId) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.sender?._id !== user?._id) return m;
+          const readBy = m.readBy ?? [];
+          return readBy.includes(payload.readerId) ? m : { ...m, readBy: [...readBy, payload.readerId] };
+        })
+      );
+    };
+
     const onTyping = (payload) => {
       if (payload?.conversationId !== conversationId || payload.userId === user?._id) return;
       setTypingName(payload.isTyping ? payload.name || "User" : "");
     };
 
     socket.on("message:new", onNewMessage);
+    socket.on("conversation:read", onRead);
     socket.on("typing:update", onTyping);
 
     return () => {
       socket.emit("typing:stop", { conversationId });
       socket.emit("conversation:leave", conversationId);
       socket.off("message:new", onNewMessage);
+      socket.off("conversation:read", onRead);
       socket.off("typing:update", onTyping);
     };
   }, [socket, conversationId, user?._id]);
@@ -255,7 +276,7 @@ export default function OrderChat({ order, refreshKey, actions }) {
           </p>
         )}
         {messages.map((message) => (
-          <Bubble key={message._id} message={message} sellerId={order.freelancer._id} />
+          <Bubble key={message._id} message={message} sellerId={order.freelancer._id} meId={user?._id} />
         ))}
       </div>
 

@@ -122,12 +122,25 @@ export const emitNewMessage = ({ conversationId, participants = [], message }) =
   }
 };
 
+export const emitMessageUpdated = ({ conversationId, message }) => {
+  if (!io || !conversationId || !message) return;
+  io.to(`conversation:${String(conversationId)}`).emit("message:updated", {
+    conversationId: String(conversationId),
+    message,
+  });
+};
+
 export const emitConversationRead = ({ userId, conversationId }) => {
   if (!io || !userId || !conversationId) return;
-  io.to(`user:${String(userId)}`).emit("conversation:updated", {
-    conversationId: String(conversationId),
-    read: true,
-  });
+  const cid = String(conversationId);
+  const uid = String(userId);
+  io.to(`user:${uid}`).emit("conversation:updated", { conversationId: cid, read: true });
+  io.to(`conversation:${cid}`).emit("conversation:read", { conversationId: cid, readerId: uid });
+};
+
+export const emitNotification = (userId, notification) => {
+  if (!io || !userId || !notification) return;
+  io.to(`user:${String(userId)}`).emit("notification:new", { notification });
 };
 
 export const emitOrderUpdated = (order, eventType = "updated") => {

@@ -1,6 +1,7 @@
 import asyncHandler from "../utils/asyncHandler.js";
 import { pick } from "../utils/pick.js";
 import * as messageService from "../services/messageService.js";
+import * as orderService from "../services/orderService.js";
 
 // POST /api/conversations   body: { gigId } ya { orderId } ya { freelancerId }
 export const startConversation = asyncHandler(async (req, res) => {
@@ -41,4 +42,23 @@ export const sendMessage = asyncHandler(async (req, res) => {
 export const markRead = asyncHandler(async (req, res) => {
   await messageService.markConversationRead(req.user, req.params.id);
   res.json({ success: true, message: "Marked as read" });
+});
+
+// POST /api/conversations/:id/offers
+export const sendOffer = asyncHandler(async (req, res) => {
+  const payload = pick(req.body, ["title", "description", "price", "deliveryDays", "revisions", "gigId"]);
+  const message = await messageService.sendCustomOffer(req.user, req.params.id, payload);
+  res.status(201).json({ success: true, data: { message } });
+});
+
+// POST /api/conversations/:id/offers/:messageId/accept
+export const acceptOffer = asyncHandler(async (req, res) => {
+  const result = await orderService.acceptCustomOfferOrder(req.user, req.params.id, req.params.messageId);
+  res.status(201).json({ success: true, message: "Custom offer accepted. Order placed in escrow.", data: result });
+});
+
+// POST /api/conversations/:id/offers/:messageId/decline
+export const declineOffer = asyncHandler(async (req, res) => {
+  const message = await messageService.declineCustomOffer(req.user, req.params.id, req.params.messageId);
+  res.json({ success: true, message: "Offer declined.", data: { message } });
 });

@@ -6,7 +6,8 @@ import User from "../models/User.js";
 import ApiError from "../utils/ApiError.js";
 import { GIG_STATUS, ROLES } from "../utils/constants.js";
 import { getPagination, buildMeta } from "../utils/pagination.js";
-import { emitConversationRead, emitNewMessage } from "../socket/index.js";
+import { emitConversationRead, emitMessageUpdated, emitNewMessage } from "../socket/index.js";
+import { createNotification } from "./notificationService.js";
 
 const POPULATE = [
   { path: "participants", select: "name avatar role companyName" },
@@ -160,7 +161,10 @@ export const getMessages = async (user, conversationId, params = {}) => {
     Message.countDocuments({ conversation: conv._id }),
   ]);
 
-  await markRead(conv._id, user._id); // chat kholi to read ho gaye
+  const readRes = await markRead(conv._id, user._id); // chat kholi to read ho gaye
+  if (readRes?.modifiedCount > 0) {
+    emitConversationRead({ userId: user._id, conversationId: conv._id });
+  }
   await conv.populate(POPULATE);
 
   return {
@@ -194,6 +198,90 @@ export const sendMessage = async (user, conversationId, { text, attachments = []
 
   await message.populate("sender", "name avatar");
   emitNewMessage({ conversationId: conv._id, participants: conv.participants, message });
+  await createNotification({
+    userId: otherId,
+    type: "message",
+    title: `New message from ${user.name}`,
+    body: (text || "Sent an attachment").slice(0, 140),
+    link: `/messages?conversation=${conv._id}`,
+  });
+  return message;
+};
+
+export const sendCustomOffer = async (user, conversationId, { title, description, price, deliveryDays, revisions = 1, gigId }) => {
+  if (user.role !== ROLES.FREELANCER) {
+    throw new ApiError(403, "Only freelancers can send custom offers");
+  }
+  const conv = await loadConversationFor(conversationId, user);
+  const otherId = conv.participants.find((p) => !p.equals(user._id));
+  if (!(await User.exists({ _id: otherId, isActive: true }))) {
+    throw new ApiError(403, "This user is no longer available");
+  }
+
+  let resolvedGigId = conv.gig || null;
+  if (gigId) {
+    const owned = await Gig.findOne({ _id: gigId, freelancer: user._id }).select("_id").lean();
+    if (!owned) throw new ApiError(404, "Selected gig not found");
+    resolvedGigId = owned._id;
+  }
+
+  const message = await Message.create({
+    conversation: conv._id,
+    sender: user._id,
+    type: "offer",
+    text: `Custom Offer: ${title}`,
+    offer: {
+      title,
+      description,
+      price,
+      deliveryDays,
+      revisions,
+      gig: resolvedGigId || undefined,
+      freelancer: user._id,
+      client: otherId,
+      status: "pending",
+    },
+    readBy: [user._id],
+  });
+
+  await Conversation.updateOne(
+    { _id: conv._id },
+    { $set: { lastMessage: { text: `Custom Offer: ${title}`, sender: user._id, sentAt: message.createdAt } } }
+  );
+
+  await message.populate("sender", "name avatar");
+  emitNewMessage({ conversationId: conv._id, participants: conv.participants, message });
+  await createNotification({
+    userId: otherId,
+    type: "offer",
+    title: `${user.name} sent a custom offer`,
+    body: title,
+    link: `/messages?conversation=${conv._id}`,
+  });
+  return message;
+};
+
+export const declineCustomOffer = async (user, conversationId, messageId) => {
+  if (user.role !== ROLES.CLIENT) {
+    throw new ApiError(403, "Only clients can decline offers");
+  }
+  const conv = await loadConversationFor(conversationId, user);
+  const message = await Message.findOne({ _id: messageId, conversation: conv._id, type: "offer" }).populate("sender", "name avatar");
+  if (!message || !message.offer) throw new ApiError(404, "Custom offer not found");
+  if (message.offer.status !== "pending") {
+    throw new ApiError(409, `This offer has already been ${message.offer.status}`);
+  }
+
+  message.offer.status = "declined";
+  await message.save();
+  emitMessageUpdated({ conversationId: conv._id, message });
+  await createNotification({
+    userId: message.offer.freelancer,
+    type: "offer",
+    title: `${user.name} declined your custom offer`,
+    body: message.offer.title,
+    link: `/messages?conversation=${conv._id}`,
+  });
   return message;
 };
 
@@ -210,7 +298,7 @@ export const getUnreadCount = async (user) => {
 
   return Message.countDocuments({
     conversation: { $in: ids },
-    type: "text",
+    type: { $in: ["text", "offer"] },
     sender: { $ne: user._id },
     readBy: { $ne: user._id },
   });

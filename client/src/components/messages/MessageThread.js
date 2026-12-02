@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
 import Avatar from "@/components/ui/Avatar";
 import { MessageBubble } from "@/components/chat/ChatParts";
 import MessageComposer from "@/components/chat/MessageComposer";
+import CustomOfferModal from "./CustomOfferModal";
+import { useAuth } from "@/hooks/useAuth";
 import { useSocket } from "@/hooks/useSocket";
 import * as conversationService from "@/services/conversationService";
 
@@ -17,12 +20,15 @@ const merge = (prev, incoming) => {
 };
 
 export default function MessageThread({ conversationId, meId, onLoaded, onSent, onBack }) {
+  const { user } = useAuth();
   const { socket, connected } = useSocket();
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [phase, setPhase] = useState("loading");
   const [error, setError] = useState("");
   const [typingName, setTypingName] = useState("");
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerBusyId, setOfferBusyId] = useState(null);
   const [older, setOlder] = useState({ page: 2, has: false, loading: false });
   const listRef = useRef(null);
   const lastSeen = useRef(null);
@@ -70,18 +76,38 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
       }
     };
 
+    const onMessageUpdated = (payload) => {
+      if (payload?.conversationId !== conversationId || !payload.message) return;
+      setMessages((prev) => prev.map((m) => (m._id === payload.message._id ? payload.message : m)));
+    };
+
+    const onRead = (payload) => {
+      if (payload?.conversationId !== conversationId || !payload.readerId) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.sender?._id !== meId) return m;
+          const readBy = m.readBy ?? [];
+          return readBy.includes(payload.readerId) ? m : { ...m, readBy: [...readBy, payload.readerId] };
+        })
+      );
+    };
+
     const onTyping = (payload) => {
       if (payload?.conversationId !== conversationId || payload.userId === meId) return;
       setTypingName(payload.isTyping ? payload.name || "User" : "");
     };
 
     socket.on("message:new", onNewMessage);
+    socket.on("message:updated", onMessageUpdated);
+    socket.on("conversation:read", onRead);
     socket.on("typing:update", onTyping);
 
     return () => {
       socket.emit("typing:stop", { conversationId });
       socket.emit("conversation:leave", conversationId);
       socket.off("message:new", onNewMessage);
+      socket.off("message:updated", onMessageUpdated);
+      socket.off("conversation:read", onRead);
       socket.off("typing:update", onTyping);
     };
   }, [socket, conversationId, meId]);
@@ -122,6 +148,33 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
     [socket, conversationId]
   );
 
+  const acceptOffer = async (messageId) => {
+    setOfferBusyId(messageId);
+    try {
+      const res = await conversationService.acceptOffer(conversationId, messageId);
+      setMessages((prev) => prev.map((m) => (m._id === messageId ? res.data.message : m)));
+      toast.success("Custom offer accepted! Order placed in escrow.");
+      onSent?.();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setOfferBusyId(null);
+    }
+  };
+
+  const declineOffer = async (messageId) => {
+    setOfferBusyId(messageId);
+    try {
+      const res = await conversationService.declineOffer(conversationId, messageId);
+      setMessages((prev) => prev.map((m) => (m._id === messageId ? res.data.message : m)));
+      toast.success("Offer declined");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setOfferBusyId(null);
+    }
+  };
+
   const other = conversation?.other;
   const context = conversation?.order
     ? { href: `/orders?id=${conversation.order._id}`, label: `Order #${conversation.order.orderNumber}` }
@@ -161,11 +214,23 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
             </Link>
           )}
         </div>
-        <div className="hidden sm:flex items-center gap-space-xs shrink-0">
-          <span className="w-2 h-2 bg-primary" />
-          <span className="font-code-sm text-code-sm text-primary font-bold">
-            {connected ? "LIVE // REALTIME" : "AUTO-REFRESH 8S"}
-          </span>
+        <div className="flex items-center gap-space-sm shrink-0">
+          {user?.role === "freelancer" && (
+            <button
+              type="button"
+              onClick={() => setOfferOpen(true)}
+              className="px-space-sm py-1.5 bg-primary text-on-primary font-label-sm text-label-sm uppercase font-bold hover:bg-primary-container transition-colors inline-flex items-center gap-1"
+            >
+              <Icon name="local_offer" className="text-body-sm" />
+              Create Offer
+            </button>
+          )}
+          <div className="hidden sm:flex items-center gap-space-xs">
+            <span className="w-2 h-2 bg-primary" />
+            <span className="font-code-sm text-code-sm text-primary font-bold">
+              {connected ? "LIVE // REALTIME" : "AUTO-REFRESH 8S"}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -196,7 +261,15 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
         )}
 
         {messages.map((message) => (
-          <MessageBubble key={message._id} message={message} isOwn={message.sender?._id === meId} />
+          <MessageBubble
+            key={message._id}
+            message={message}
+            isOwn={message.sender?._id === meId}
+            viewerRole={user?.role}
+            offerBusyId={offerBusyId}
+            onAcceptOffer={acceptOffer}
+            onDeclineOffer={declineOffer}
+          />
         ))}
       </div>
 
@@ -208,6 +281,17 @@ export default function MessageThread({ conversationId, meId, onLoaded, onSent, 
         )}
         <MessageComposer onSend={send} onTyping={emitTyping} />
       </div>
+
+      <CustomOfferModal
+        open={offerOpen}
+        onClose={() => setOfferOpen(false)}
+        conversationId={conversationId}
+        gigId={conversation?.gig?._id}
+        onSent={(msg) => {
+          setMessages((prev) => merge(prev, [msg]));
+          onSent?.();
+        }}
+      />
     </div>
   );
 }

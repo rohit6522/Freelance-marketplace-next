@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
 import * as uploadService from "@/services/uploadService";
@@ -13,7 +13,7 @@ export default function MessageComposer({ onSend, onTyping }) {
   const typingTimer = useRef(null);
   const typingActive = useRef(false);
 
-  const stopTyping = useCallback(() => {
+  const stopTyping = () => {
     if (typingTimer.current) {
       clearTimeout(typingTimer.current);
       typingTimer.current = null;
@@ -22,9 +22,9 @@ export default function MessageComposer({ onSend, onTyping }) {
       typingActive.current = false;
       onTyping?.(false);
     }
-  }, [onTyping]);
+  };
 
-  useEffect(() => stopTyping, [stopTyping]);
+  useEffect(() => stopTyping, []);
 
   const handleChange = (e) => {
     const val = e.target.value;

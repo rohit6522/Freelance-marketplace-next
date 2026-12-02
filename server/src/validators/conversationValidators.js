@@ -23,6 +23,15 @@ export const messageRules = [
   body("attachments.*.mimeType").optional().isString().trim().isLength({ max: 100 }),
 ];
 
+export const offerRules = [
+  body("title").isString().trim().isLength({ min: 3, max: 120 }).withMessage("Offer title must be 3 to 120 characters"),
+  body("description").optional().isString().trim().isLength({ max: 1000 }).withMessage("Description cannot exceed 1000 characters"),
+  body("price").isFloat({ min: 5, max: 100000 }).toFloat().withMessage("Price must be between 5 and 100000"),
+  body("deliveryDays").isInt({ min: 1, max: 90 }).toInt().withMessage("Delivery must be 1 to 90 days"),
+  body("revisions").optional().isInt({ min: -1, max: 50 }).toInt(),
+  body("gigId").optional().isMongoId().withMessage("Invalid gig id"),
+];
+
 export const pagingRules = [
   query("page").optional().isInt({ min: 1 }).toInt(),
   query("limit").optional().isInt({ min: 1, max: 100 }).toInt(),

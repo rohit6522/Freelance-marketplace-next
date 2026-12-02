@@ -6,8 +6,10 @@ import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 import SearchBar from "./SearchBar";
 import CategoryBar from "./CategoryBar";
+import NotificationDropdown from "./NotificationDropdown";
 import UserMenu from "./UserMenu";
 import Icon from "@/components/ui/Icon";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 import { useAuth } from "@/hooks/useAuth";
 import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import { getNavLinks, isActivePath } from "@/lib/navigation";
@@ -51,6 +53,7 @@ export default function Navbar({ categories = [] }) {
         </nav>
 
         <div className="flex items-center gap-space-md">
+          <ThemeToggle className="hidden sm:inline-flex" />
           {status === "loading" && (
             <div aria-hidden="true" className="h-8 w-20 bg-surface-container animate-pulse" />
           )}
@@ -62,12 +65,13 @@ export default function Navbar({ categories = [] }) {
                   href="/messages"
                   title={unread > 0 ? `${unread} unread message${unread > 1 ? "s" : ""}` : "Messages"}
                   aria-label={unread > 0 ? `${unread} unread messages` : "Messages"}
-                  className="relative p-1 text-on-surface-variant hover:text-on-surface transition-colors"
+                  className="relative p-1.5 text-on-surface-variant hover:text-on-surface transition-colors"
                 >
-                  <Icon name="notifications" className="text-body-lg" />
+                  <Icon name="chat_bubble_outline" className="text-body-lg" />
                   {unread > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />}
                 </Link>
               )}
+              <NotificationDropdown />
               <UserMenu />
             </>
           )}

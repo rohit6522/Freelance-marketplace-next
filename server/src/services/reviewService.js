@@ -9,6 +9,7 @@ import { escapeRegex } from "../utils/escapeRegex.js";
 import { toObjectId } from "../utils/toObjectId.js";
 import { getPagination, buildMeta } from "../utils/pagination.js";
 import { recomputeSellerStats } from "./sellerService.js";
+import { createNotification } from "./notificationService.js";
 
 export const recomputeGigRating = async (gigId, session) => {
   const [row] = await Review.aggregate([
@@ -25,8 +26,8 @@ export const recomputeGigRating = async (gigId, session) => {
 
 /* ------------------------------ CREATE ------------------------------ */
 
-export const createReview = (user, { orderId, rating, comment }) =>
-  runInTransaction(async (session) => {
+export const createReview = async (user, { orderId, rating, comment }) => {
+  const review = await runInTransaction(async (session) => {
     // Sirf us order ka client review de sakta hai
     const order = await Order.findOne({ _id: orderId, client: user._id }).session(session);
     if (!order) throw new ApiError(404, "Order not found");
@@ -38,9 +39,9 @@ export const createReview = (user, { orderId, rating, comment }) =>
       throw new ApiError(409, "You have already reviewed this order");
     }
 
-    let review;
+    let createdReview;
     try {
-      [review] = await Review.create(
+      [createdReview] = await Review.create(
         [{ order: order._id, gig: order.gig, client: user._id, freelancer: order.freelancer, rating, comment }],
         { session }
       );
@@ -52,8 +53,19 @@ export const createReview = (user, { orderId, rating, comment }) =>
 
     await recomputeGigRating(order.gig, session);
     await recomputeSellerStats(order.freelancer, session);
-    return review;
+    return createdReview;
   });
+
+  await createNotification({
+    userId: review.freelancer,
+    type: "review",
+    title: `New ${rating}-star review received`,
+    body: (comment || "A client reviewed your completed order.").slice(0, 140),
+    link: "/dashboard/reviews",
+  });
+
+  return review;
+};
 
 /* ------------------------------ READ ------------------------------ */
 
